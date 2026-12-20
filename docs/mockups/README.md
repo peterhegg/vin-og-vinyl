@@ -13,6 +13,8 @@ A og C er ikke valgt. Om A skal bli kveldsmodus er ikke avgjort.
 | A · Mørk «Hi-fi» | Samme struktur i mørk drakt, lyse knapper | Google Sans Flex |
 | C · Fargerik «Platebar» | Fargeflate øverst, antall som overskrift, svarte knapper, rutenett | Lexend Deca |
 
+**Planlegg kvelden (20.12.2026):** `kveld.html` viser veiviser, plan, AI-ark og butikklenker i B. Egne filer `kveld.css` og `kveld.js`; resten gjenbrukes. Spesifikasjon: `docs/analysis/Q-kveld-spec.md`.
+
 ## Filer
 
 | Fil | Innhold |
