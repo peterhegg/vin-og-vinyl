@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 01:15
+**Hjerteslag (hovedøkten):** 2026-12-20 01:12
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -43,8 +43,8 @@ Maks 2 samtidig. Bare **én** økt skriver app-kode om gangen. Alle jobber i sam
 
 | ID | Oppgave | Modell / effort | Skills | Venter på | Leverer | Status |
 |---|---|---|---|---|---|---|
-| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | ikke startet |
-| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | ikke startet |
+| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | **kjører** |
+| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | **kjører** |
 | C | Feilsøk søket, fiks og deploy Worker | Opus 5.5 / high | `engineering:debug`, `engineering:deploy-checklist` | A | Fungerende søk | venter |
 | D | Mockups: 3 visuelle identiteter | Fable 5.2 / high | `anthropic-skills:theme-factory`, `design:design-system` | B | `docs/mockups/` + privat side | venter |
 | H | Utredning: foto-registrering og synk (løsning, kostnad, nøkler) | Opus 5.5 / high | `engineering:architecture`, `claude-api` | A | `docs/analysis/H-foto-synk.md` | venter |
@@ -71,10 +71,20 @@ Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på va
 ## Kvotegrense og omstart
 
 - 5-timers grense fornyes kl. 05:40 (20.12). Ukesgrensen fornyes mandag 21.12 kl. 08:00 (52 % brukt ved start).
-- Timer i hovedøkten: hver time. Fortsetter stoppede økter.
-- Reserve: planlagte oppgaver 20.12 kl. 05:52 og 21.12 kl. 08:12. De gjør ingenting hvis hjerteslaget er under 90 minutter gammelt.
+- Timer i hovedøkten: hver time kl. xx:25 (CronCreate `0ee48723`). Fortsetter stoppede økter.
+- Reserve: planlagte oppgaver `vin-vinyl-vakt-1` (20.12 kl. 05:52) og `vin-vinyl-vakt-2` (21.12 kl. 08:12). Gjør ingenting hvis hjerteslaget er under 90 minutter gammelt; ellers vekker de hovedøkten `local_5b4915a0-097b-459d-9dcd-fd0a55f0e4a7`, eller tar over.
 - Krever at Claude-appen er åpen og Mac-en våken.
 
 ## Endringslogg
 
-- 2026-12-20 01:15 — Første versjon.
+- 2026-12-20 01:05 — Første versjon.
+- 2026-12-20 01:11 — A (Opus 5.5, high) og B (Fable 5.2, high) startet og jobber. Du har gitt tillatelse til at hovedøkten velger modell og effort per økt uten å spørre.
+- Nye økter kan bare startes rett etter din melding eller når en underøkt melder seg ferdig. Ellers fortsettes eksisterende økter, og nye foreslås som kort.
+- 2026-12-20 01:12 — Vaktene satt opp (timer + to planlagte oppgaver) etter ditt ja.
+
+## Øktlenker
+
+| ID | Sesjon |
+|---|---|
+| A | `local_23116b90-847d-4591-90a7-19de00d879ff` |
+| B | `local_fc78a359-ef01-4adc-aee6-cf6b574e30e6` |
