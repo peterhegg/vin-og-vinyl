@@ -12,9 +12,10 @@ globalThis.caches = {
 
 const env = { CLIENT_TOKEN: "test-token", BARCODE_LOOKUP: "on" };
 
-async function call(ean, { upstream, vars = env } = {}) {
+async function call(ean, { upstream, vars = env, page = () => new Response("", { status: 404 }) } = {}) {
   const seen = [];
   globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/Land/")) return page();
     seen.push({ url: String(url), init });
     return upstream();
   };
@@ -102,4 +103,33 @@ test("switched off or a bad code never reaches Vinmonopolet", async () => {
   assert.deepEqual([off.status, off.seen.length], [501, 0]);
   const bad = await call("abc", { upstream: reply(product) });
   assert.deepEqual([bad.status, bad.seen.length], [400, 0]);
+});
+
+test("adds what the product page knows", async () => {
+  cached.clear();
+  const data = {
+    product: {
+      main_producer: { name: "Clotilde Davenne" },
+      main_wholesaler: { name: "Malt Norge AS" },
+      content: {
+        traits: [{ name: "Alkohol", formattedValue: "12,5%" }],
+        ingredients: [{ name: "Pinot Noir" }],
+        isGoodFor: [{ name: "Skalldyr" }, { name: "Fisk" }],
+      },
+    },
+  };
+  const html = `<script type="application/json">${JSON.stringify(data)}</script>`;
+  const res = await call("3760125869018", { upstream: reply(product), page: () => new Response(html) });
+  const { producer, supplier, alcoholPct, grapes, foodPairing, vintage } = res.body.product;
+  assert.deepEqual(
+    { producer, supplier, alcoholPct, grapes, foodPairing, vintage },
+    {
+      producer: "Clotilde Davenne",
+      supplier: "Malt Norge AS",
+      alcoholPct: 12.5,
+      grapes: ["Pinot Noir"],
+      foodPairing: "Skalldyr, Fisk",
+      vintage: undefined,
+    }
+  );
 });

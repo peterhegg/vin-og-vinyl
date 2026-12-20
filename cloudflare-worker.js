@@ -46,6 +46,8 @@
 
 import { isEan, projectRelease, projectSearchHit, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
+import { fetchProductFacts } from "./src/wine/productPage.js";
+
 const VINMONOPOLET_UPSTREAM = "https://apis.vinmonopolet.no/products/v0/details-normal";
 const DISCOGS_API = "https://api.discogs.com";
 
@@ -240,7 +242,13 @@ async function barcodeLookup(ean, cors) {
 
   if (res.ok && data) {
     const product = projectBarcodeProduct(data);
-    if (product) return { response: json({ found: true, product }, 200, cors), seconds: CACHE_SECONDS.barcode };
+    if (product) {
+      // The rest of the facts are on the product page. Without them the hit is still
+      // good, but is kept only briefly so the next scan tries again.
+      const facts = await fetchProductFacts(data.url, { userAgent: BARCODE_USER_AGENT, timeoutMs: API_TIMEOUT_MS });
+      const seconds = Object.keys(facts).length ? CACHE_SECONDS.barcode : CACHE_SECONDS.barcodeMiss;
+      return { response: json({ found: true, product: { ...product, ...facts } }, 200, cors), seconds };
+    }
   }
   // Only their own "unknown product" answer is a miss: any other 404 means the
   // endpoint has moved.
@@ -471,7 +479,10 @@ async function handle(request, env, ctx, cors) {
   // The cache is consulted only after the token check above, so it can never hand
   // data to an unauthorized caller. The key is the path and query alone.
   const cache = caches.default;
-  const cacheKey = new Request(new URL(url.pathname + url.search, url.origin).toString(), { method: "GET" });
+  const keyUrl = new URL(url.pathname + url.search, url.origin);
+  // Bumped when the barcode answer gains fields, so older cached answers are not served.
+  if (isBarcode) keyUrl.searchParams.set("v", "2");
+  const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
   if (isDiscogs || isBarcode) {
     // A cache that fails is a cache miss, not a failed search.
     const hit = await cache.match(cacheKey).catch(() => undefined);

@@ -219,6 +219,8 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
                   <span className="t-name">{vmpProduct.name}</span>
                   <span className="t-meta soft">
                     {[
+                      vmpProduct.producer,
+                      vmpProduct.vintage,
                       vmpProduct.type,
                       vmpProduct.country,
                       vmpProduct.volumeLitre != null ? `${formatNumber(vmpProduct.volumeLitre)} l` : null,
@@ -234,7 +236,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
               </button>
             </li>
           </ul>
-          <p className="hint pad pad-top">Produsent, årgang og alkohol følger ikke med. Fyll inn selv.</p>
+          <p className="hint pad pad-top">Se over opplysningene. Det Vinmonopolet ikke oppgir, fyller du inn selv.</p>
         </section>
       )}
 

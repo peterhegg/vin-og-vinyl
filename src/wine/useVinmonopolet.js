@@ -31,10 +31,16 @@ export function mapBarcodeProduct(p) {
   const id = safeText(p.code, 20);
   const out = { ...(id ? mapProduct({ basic: { productId: id, productShortName: name } }) : { name }) };
   if (WINE_TYPES.includes(p.type)) out.type = p.type;
-  for (const key of ["country", "region", "subregion"]) {
+  for (const key of ["producer", "supplier", "foodPairing", "country", "region", "subregion"]) {
     const value = safeText(p[key], 100);
     if (value) out[key] = value;
   }
+  const grapes = (Array.isArray(p.grapes) ? p.grapes : []).map((g) => safeText(g, 100)).filter(Boolean);
+  if (grapes.length) out.grapes = grapes.slice(0, 32);
+  const alcoholPct = safeNumber(p.alcoholPct, { min: 0, max: 100 });
+  if (alcoholPct != null) out.alcoholPct = alcoholPct;
+  const vintage = safeNumber(p.vintage, { min: 1800, max: 2200, integer: true });
+  if (vintage != null) out.vintage = vintage;
   const volumeLitre = safeNumber(p.volumeLitre, { min: 0.01, max: 100 });
   if (volumeLitre != null) out.volumeLitre = volumeLitre;
   const priceNOK = safeNumber(p.priceNOK, { min: 0.01, max: 1e9 });
