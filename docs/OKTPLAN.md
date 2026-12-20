@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 01:12
+**Hjerteslag (hovedøkten):** 2026-12-20 01:14
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -68,6 +68,16 @@ Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på va
 - `git add` med eksplisitte stier. Aldri `git add -A`. Push kun etter grønn bygg og verifisering.
 - Ingen nye betalte tjenester eller kontoer uten brukerens ja.
 
+## Designkrav fra deg (bindende)
+
+> «Jeg ønsker ikke "typisk" KI-layout. Dette skal se proff ut og ikke hjemmesnekret vibekoding. Pass på å bruke farger og font som proffe tilsvarende apper bruker. Samme med struktur»
+
+Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
+
+- Farger, typografi og struktur begrunnes i proffe, tilsvarende apper (vin, vinyl/samling, Material 3 på Android), med kilde.
+- Mønstre kan lånes; merkevare, logo og grafikk kopieres ikke. Fonter med fri lisens.
+- B lister «KI-typiske» trekk som er forbudt. D viser mockups mot den lista, F bygger etter den, J kontrollerer den.
+
 ## Kvotegrense og omstart
 
 - 5-timers grense fornyes kl. 05:40 (20.12). Ukesgrensen fornyes mandag 21.12 kl. 08:00 (52 % brukt ved start).
@@ -81,6 +91,7 @@ Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på va
 - 2026-12-20 01:11 — A (Opus 5.5, high) og B (Fable 5.2, high) startet og jobber. Du har gitt tillatelse til at hovedøkten velger modell og effort per økt uten å spørre.
 - Nye økter kan bare startes rett etter din melding eller når en underøkt melder seg ferdig. Ellers fortsettes eksisterende økter, og nye foreslås som kort.
 - 2026-12-20 01:12 — Vaktene satt opp (timer + to planlagte oppgaver) etter ditt ja.
+- 2026-12-20 01:14 — Nytt designkrav fra deg: proff uttrykk, ingen «KI-layout». Sendt til B (ligger i kø til den er ledig), låst for D, F, G, I og J.
 
 ## Øktlenker
 
