@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 01:32
+**Hjerteslag (hovedøkten):** 2026-12-20 02:24
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -39,25 +39,31 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 
 ## Økter
 
-Maks 2 samtidig. Bare **én** økt skriver app-kode om gangen. Alle jobber i samme mappe og committer kun egne filer.
+Én oppgave = én økt. Maks 2 aktive. Bare én skriver app-kode om gangen.
 
-| ID | Oppgave | Modell / effort | Skills | Venter på | Leverer | Status |
-|---|---|---|---|---|---|---|
-| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | **ferdig** (rapport + K-01, `d04ae7c`) |
-| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | **ferdig** (`f4167f5`) |
-| C | Feilsøk søket, fiks og deploy Worker | Opus 5.5 / high | `engineering:debug`, `engineering:deploy-checklist` | A | Fungerende søk | **kjører** (i A-økten) |
-| D | Mockups: 3 visuelle identiteter | Fable 5.2 / high | `anthropic-skills:theme-factory`, `design:design-system` | B | `docs/mockups/` + privat side | **kjører** (i B-økten) |
-| H | Utredning: foto-registrering og synk (løsning, kostnad, nøkler) | Opus 5.5 / high | `engineering:architecture`, `claude-api` | A | `docs/analysis/H-foto-synk.md` | venter |
-| E | Fikse funksjonsfunn fra A | Opus 5.5 / high | `engineering:code-review` | A, C | Commits på `main` | venter |
-| F | Bygge valgt identitet og ny layout | Fable 5.2 / high | `design:design-handoff`, `design:accessibility-review` | D + ditt valg, E | Commits på `main` | venter |
-| G | Statistikk/oversikt | Opus 5.5 / high | `dataviz` | F | Commits på `main` | venter |
-| I | Bygge foto-registrering og synk | Opus 5.5 / xhigh | `claude-api`, `engineering:testing-strategy` | H + ditt valg, G | Commits på `main` | venter |
-| J | Sluttkontroll: feil, sikkerhet, test | Opus 5.5 / xhigh | `sikkerhetsanalyse`, `bugreview`, `code-review` | alt over | Rapport + fikser | venter |
-| Hoved | Samle `docs/ANALYSE.md` og privat side; styre øktene | denne økten | — | A, B | Helhetlig analyse | analysen samlet; styrer øktene |
+| ID | Oppgave | Økt | Modell / effort | Venter på | Status |
+|---|---|---|---|---|---|
+| A, C | Analyse funksjoner; søk og Worker | `local_23116b90-847d-4591-90a7-19de00d879ff` | Opus / high | — | ferdig |
+| B, D | Designanalyse; mockups | `local_fc78a359-ef01-4adc-aee6-cf6b574e30e6` | Fable / high | — | ferdig, valgt B · Lys «Etikett» |
+| E | Fikse funksjonsfunn | samme økt som K | Opus / xhigh | — | ferdig (`05fb619`) |
+| K | Strekkodeskanner (topp prioritet) | `local_46d0be5e-5859-4143-8f99-6aecc1562bf1` | Opus / xhigh | — | **ferdig** og publisert (`8c937e3`); test på din telefon gjenstår |
+| Q1 | Sikkerhet og bug, runde 1 | `local_381fc2dd-df65-4258-96c9-1bab16c28616` | Opus / xhigh | fiks: K ferdig | **ferdig** (`1df98ed`, `d667565`); røyktestet live av hovedøkten |
+| H | Utredning foto/synk | `local_b67ad815-0aad-4d74-a61f-d3533ecd63b2` | Opus / high | — | **ferdig** (`e7b322d`) |
+| F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **kjører** fra 2026-12-20 02:24 |
+| G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | venter på «Kjør» |
+| Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | venter på «Kjør» |
+| I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | venter på «Kjør» |
+| J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | venter på «Kjør» |
 
-Rekkefølge: A + B → C + D → H + E → F → G → I → J.
+Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
-Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på valget.
+**Neste steg (hovedøkten):** når F melder seg ferdig: sjekk commit, rent arbeidstre og grønn publisering, røyktest lagring og skanner-skjerm i publisert app, send så «Kjør» til G. Deretter Q2 → I → J på samme måte. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
+
+## Styring
+
+- Bare hovedøkten starter økter og deler ut oppgaver. Ingen økt tar over en annen økts oppgave.
+- Neste økt får «Kjør» først når forrige er sjekket: commit i `git log`, ingen ucommittede filer fra den, grønt bygg.
+- Spar token: sluttrapport på maks 10 linjer; hovedøkten sjekker git framfor øktlogger; ingen meldinger til ferdige økter.
 
 ## Faste regler for underøktene
 
@@ -67,6 +73,9 @@ Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på va
 - Ikke ødelegg eksisterende data: IndexedDB `vinkjeller-db` og eksportformatet må være bakoverkompatible.
 - `git add` med eksplisitte stier. Aldri `git add -A`. Push kun etter grønn bygg og verifisering.
 - Ingen nye betalte tjenester eller kontoer uten brukerens ja.
+- Hver byggeøkt kjører `code-review` på egen diff før push.
+- Delt mappe: ingen `git stash`, `--autostash`, `reset`, `checkout`/`restore` eller `clean`.
+- Kritiske og høye funn i en sikkerhets-/bugrunde rettes før neste byggeøkt starter. QA-økten er alltid en annen enn den som skrev koden.
 
 ## Designkrav fra deg (bindende)
 
@@ -85,6 +94,23 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - Reserve: planlagte oppgaver `vin-vinyl-vakt-1` (20.12 kl. 05:52) og `vin-vinyl-vakt-2` (21.12 kl. 08:12). Gjør ingenting hvis hjerteslaget er under 90 minutter gammelt; ellers vekker de hovedøkten `local_5b4915a0-097b-459d-9dcd-fd0a55f0e4a7`, eller tar over.
 - Krever at Claude-appen er åpen og Mac-en våken.
 
+## Alenearbeid (mens du er borte)
+
+- **Stående ja** til deploy og modellvalg: ikke spør, gjør det og meld etterpå. Planen og øktene kan endres underveis.
+- Ingen spørsmål og ingen venting. Forsiktigste fornuftige valg noteres i endringsloggen.
+- Parkeres: nye pakker/nedlastinger (utover `zxing-wasm`), nøkler, kontoer, betalte tjenester, stoppet Worker-deploy, endringer utenfor prosjektmappa.
+- Valg etter H (foto/synk): I bygger bare det som er gratis og uten nye nøkler; resten venter.
+
+## Venter på deg
+
+- Discogs-token i appen: Innstillinger → Discogs-søk.
+- **Teste strekkodeskanneren på telefonen** (publisert). Lukk appen helt og åpne den to ganger først. Leser den ikke: skjermbilde av «Diagnostikk».
+
+- Q1-02: flytte appen til egen adresse (deler i dag lagring med Språkappen og Meditering). Billigst før samlingen er lagt inn.
+
+- Foto-registrering (fra H): Anthropic-konto, kreditt og `ANTHROPIC_API_KEY` som Worker-secret, `@anthropic-ai/sdk`, deploy. Sjekk om Cloudflare-kontoen er Free eller Paid.
+- Automatisk synk (fra H): Worker-deploy og ditt ja.
+
 ## Endringslogg
 
 - 2026-12-20 01:05 — Første versjon.
@@ -96,10 +122,21 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - Til briefen for C: Workeren sender Vinmonopolets 401 videre uendret, så feil Vinmonopolet-nøkkel ser ut som feil app-token (skilles på feltet `error`). Se også K-04 og K-09 i A-rapporten.
 - 2026-12-20 01:32 — A og B ferdige. C gis til A-økten og D til B-økten, fordi de sitter på bakgrunnen (samme modell og effort som planlagt). Samlet analyse i `docs/ANALYSE.md` og privat side: https://claude.ai/artifact/7MSHNqsNe1bpARH8eWvZfp
 - Neste når en plass blir ledig: H (utredning foto/synk), så E.
-
-## Øktlenker
-
-| ID | Sesjon |
-|---|---|
-| A | **ferdig** (rapport + K-01, `d04ae7c`) |
-| B | **ferdig** (`f4167f5`) |
+- 2026-12-20 01:38 — C: vinsøk mangler `VINMONOPOLET_KEY` på `vin-og-vinyl-proxy`; vinylsøk får 429 fra Discogs (årsak ikke påvist). Auto-modus blokkerte `wrangler deploy`.
+- 2026-12-20 01:38 — E startet (Opus 5.5, high) i ledig plass, før H: feilretting er viktigere enn utredning. H kommer etter.
+- 2026-12-20 01:39 — Worker `vin-og-vinyl-proxy` er deployet (01:36, av C) etter ditt ja. A/C tester søket live.
+- 2026-12-20 01:48 — Du har gjort strekkodeskanneren til topp prioritet (du sluttet å bruke appen på grunn av den). Ny oppgave K, lagt til E-økten rett etter det den holder på med (xhigh). Går foran F, G, H og I.
+- 2026-12-20 01:49 — Du har godkjent Open Food Facts for ukjente vin-strekkoder; sendt til E-økten (oppgave K). A/C har bygd Discogs-søk rett fra telefonen (`1d21902`); tokenet legger du inn under Innstillinger. E-fiksene er committet (`05fb619`), D-mockups ligger i `docs/mockups/`.
+- 2026-12-20 01:53 — D ferdig: mockups i `docs/mockups/` og privat side https://claude.ai/artifact/4R6Yjxeq98WeRjw9dZMGiW. F venter på ditt valg. Du godkjente `zxing-wasm` til skanneren.
+- 2026-12-20 01:54 — Du valgte **B · Lys «Etikett»**. Du ba om sikkerhets- og buganalyse med fiks i flere omganger: Q1 (nå), Q2 (etter layout og statistikk), Q3 (etter foto og synk) og J til slutt.
+- 2026-12-20 01:56 — Du vil ikke spørres om nye økter eller modeller. Stående ja for Sonnet, Opus og Fable. Videre arbeid gis til økter som alt har riktig modell.
+- 2026-12-20 01:58 — Du går fra Mac-en. Alenearbeid-regler sendt til E og Q1; Mac-en holdes våken mens øktene jobber.
+- 2026-12-20 02:00 — `VINMONOPOLET_KEY` er lagt inn (bekreftet i Workeren). H kjører i A-økten (du ba den fortsette). Tre økter samtidig, mot to du valgte: H skriver bare et dokument.
+- 2026-12-20 02:01 — H fikk egen økt (Opus 5.5, high), startet av A. Rammer for alenearbeid sendt.
+- 2026-12-20 02:06 — Omorganisert på din beskjed: én økt per oppgave, bare hovedøkten starter økter. F, G, Q2, I og J opprettet med egne briefer. Runde 3 slått sammen med J for å spare token.
+- 2026-12-20 02:07 — Q1 retter Worker-funnene parallelt med K (ingen felles filer); UI-funnene tas etter K.
+- 2026-12-20 02:07 — H ferdig. Foto-registrering krever betalt API og venter på deg; I bygger bare den gratis synk-delen.
+- 2026-12-20 02:07 — Du sa ja til Worker-deploy. **Gjenstår:** når Q1 har committet Worker-rettelsene (del 2a), går hovedøkten gjennom diffen, kjører `npx wrangler deploy`, tester live (rollback: `npx wrangler rollback`).
+- 2026-12-20 02:08 — Stående tillatelse til deploy og modeller. F, G, Q2, I og J er bare opprettet og bruker ingenting før «Kjør»; maks 2 jobber samtidig.
+- 2026-12-20 02:14 — K ferdig. Worker deployet av hovedøkten (rollback: `npx wrangler rollback`), testet: vinsøk og sperre virker. Q1 del 2b startet.
+- 2026-12-20 02:24 — Q1 ferdig. Hovedøkten røyktestet live (lagring, ulagret-vakt, advarsel): ok. F startet. Lagt til forhåndsvisning `vin-og-vinyl` (port 5177) i `Apper/.claude/launch.json`.
