@@ -299,3 +299,11 @@ test("energy: own value first, then style, then genre, then 3", () => {
   assert.equal(energyOf({ genres: ["Classical"] }), 1);
   assert.equal(energyOf({}), 3);
 });
+
+test("an AI answer with no usable wine keeps the rule-based wines", () => {
+  const a = { guests: 4, hours: 4, buyBottles: 0, wineSources: { cellar: true, list: false, newAtVinmonopolet: false } };
+  const rules = buildEveningPlan(a, library(), { year: YEAR, seed: 1 });
+  const ai = buildEveningPlan(a, library(), { year: YEAR, seed: 1, picks: { wines: [], suggestions: [], records: null, snacks: [] } });
+  assert.ok(rules.wines.length > 0);
+  assert.deepEqual(ai.wines.map((w) => w.key), rules.wines.map((w) => w.key));
+});

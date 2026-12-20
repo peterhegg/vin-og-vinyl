@@ -173,14 +173,15 @@ export async function verifySuggestions(suggestions, search) {
   let dropped = 0;
   for (const s of suggestions.slice(0, 3)) {
     const fullName = String(s.name ?? "").trim();
-    const parts = fullName.split(/\s+/).filter(Boolean);
-    const queries = [fullName, parts.slice(-3).join(" "), parts.slice(-2).join(" ")].filter((q, i, all) => q && all.indexOf(q) === i);
-    if (s.vintage) queries.push(`${parts.slice(-2).join(" ")} ${s.vintage}`);
+    // Vinmonopolet's search takes one word: a phrase with a space is refused. So look
+    // up the three most distinctive words one at a time and judge every hit against
+    // the whole name.
+    const queries = [...new Set(words(fullName))].sort((x, y) => y.length - x.length).slice(0, 3);
     let best = null;
-    for (const q of queries.slice(0, 4)) {
+    for (const q of queries) {
       let hits = [];
       try {
-        hits = await search(q.slice(0, 100));
+        hits = await search(q);
       } catch {
         hits = [];
       }
@@ -189,7 +190,7 @@ export async function verifySuggestions(suggestions, search) {
         const ratio = matchRatio(fullName, hit.name);
         if (ratio >= MIN_MATCH && (!best || ratio > best.ratio)) best = { hit, ratio };
       }
-      if (best) break;
+      if (best && best.ratio === 1) break;
     }
     if (best) {
       found.push({

@@ -98,7 +98,12 @@ test("a suggestion shows only when the official search finds it, under Vinmonopo
     "Produttori Langhe Nebbiolo 2022": [],
     "Langhe Nebbiolo": [{ name: "Langhe Nebbiolo Produttori", vinmonopoletId: "1234", vinmonopoletUrl: "https://www.vinmonopolet.no/p/1234" }, { name: "Chianti Classico", vinmonopoletId: "9", vinmonopoletUrl: "https://www.vinmonopolet.no/p/9" }],
   };
-  const search = async (q) => hits[q] ?? [];
+  const asked = [];
+  const search = async (q) => {
+    asked.push(q);
+    assert.ok(!/\s/.test(q), `one word per search, got "${q}"`);
+    return Object.values(hits).flat().filter((h) => h.name.toLowerCase().includes(q));
+  };
   const { found, dropped } = await verifySuggestions(
     [
       { name: "Produttori Langhe Nebbiolo", vintage: "2022", type: "Rødvin", why: "Bro." },

@@ -196,7 +196,8 @@ function chooseWines(a, wines, E, picks, rng, year, notes) {
   const pinnedIds = new Set(E.added.filter((x) => x.kind === "wine").map((x) => x.id));
   const slots = [];
 
-  if (picks) {
+  // An answer without a single usable wine leaves the wines to the rules.
+  if (picks && ((picks.wines?.length ?? 0) + (picks.suggestions?.length ?? 0) > 0)) {
     const byId = new Map(wines.map((w) => [w.id, w]));
     for (const p of picks.wines ?? []) {
       const w = byId.get(p.wineId);
