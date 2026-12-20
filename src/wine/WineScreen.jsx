@@ -30,6 +30,7 @@ export default function WineScreen({
   onLeaveAdd,
   onScan,
   onImport,
+  onStats,
   onBack,
 }) {
   const { wines, loading, error, stats, addWine, updateWine, deleteWine } = db;
@@ -148,6 +149,7 @@ export default function WineScreen({
         onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, sort: filters.sort })}
         onAdd={onOpenAdd}
         onImport={onImport}
+        onStats={() => onStats("wine")}
         text={{
           summary,
           noMatch: "Ingen viner passer søket og filtrene du har satt.",

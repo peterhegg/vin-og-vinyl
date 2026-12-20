@@ -7,8 +7,11 @@ import BottomNav from "./shared/components/BottomNav.jsx";
 import Icon from "./shared/components/Icon.jsx";
 import MoreScreen from "./shared/components/MoreScreen.jsx";
 import SearchScreen from "./shared/components/SearchScreen.jsx";
+import StatsScreen from "./shared/components/StatsScreen.jsx";
 import UpdatePrompt from "./shared/components/UpdatePrompt.jsx";
 import { useRecordDB } from "./vinyl/useRecordDB.js";
+import RecordStats from "./vinyl/components/RecordStats.jsx";
+import WineStats from "./wine/components/WineStats.jsx";
 import { useNav } from "./shared/useNav.js";
 import { useOnlineStatus } from "./shared/useOnlineStatus.js";
 import { useScrollMemory } from "./shared/useScrollMemory.js";
@@ -22,7 +25,19 @@ export default function App() {
   const wineDB = useWineDB();
   const recordDB = useRecordDB();
   const online = useOnlineStatus();
-  const { nav, back, leaveAdd, setCollection, setTab, openAdd, rememberAdd, openDetail, openForm } = useNav();
+  const {
+    nav,
+    back,
+    leaveAdd,
+    setCollection,
+    setTab,
+    openStats,
+    switchStats,
+    openAdd,
+    rememberAdd,
+    openDetail,
+    openForm,
+  } = useNav();
   // Registers the service worker; a new version waits for the user (Q1-11).
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -43,12 +58,23 @@ export default function App() {
     if (hasData) requestPersistentStorage();
   }, [hasData]);
 
-  const inSubview = Boolean(nav.detailId || nav.form) || nav.tab === "add";
-  const inCollection = inSubview || nav.tab === "list";
+  const inEntry = Boolean(nav.detailId || nav.form) || nav.tab === "add";
+  const inStats = !inEntry && nav.tab === "stats";
+  const inSubview = inEntry || inStats;
+  const inCollection = inEntry || nav.tab === "list";
+  // Statistics keeps its place, so a visit to a wine listed there comes back to it.
   useScrollMemory(
-    [inCollection ? nav.collection : "", nav.tab, nav.detailId ?? "", nav.form ? "form" : ""].join("|"),
-    !inSubview
+    [
+      inCollection || inStats ? nav.collection : "",
+      nav.tab,
+      nav.detailId ?? "",
+      nav.form ? "form" : "",
+      inStats ? nav.visit : "",
+    ].join("|"),
+    !inEntry
   );
+  const statsDB = nav.collection === "vinyl" ? recordDB : wineDB;
+  const statsItems = nav.collection === "vinyl" ? recordDB.records : wineDB.wines;
 
   // Pressing the tab you are on takes you to the top of it.
   const goCollection = (collection) => {
@@ -84,11 +110,12 @@ export default function App() {
       setTab("search");
     },
     onImport: () => setTab("more"),
+    onStats: openStats,
     onBack: back,
   };
 
   return (
-    <div className="app" data-collection={inCollection ? nav.collection : "none"}>
+    <div className="app" data-collection={inCollection || inStats ? nav.collection : "none"}>
       {!online && (
         <div className="banner" role="status">
           <Icon name="offline" />
@@ -97,8 +124,28 @@ export default function App() {
       )}
 
       <main className="app-main">
-        {!inCollection && nav.tab === "more" ? (
-          <MoreScreen wineDB={wineDB} recordDB={recordDB} />
+        {inStats ? (
+          <StatsScreen
+            collection={nav.collection}
+            onCollection={switchStats}
+            onBack={back}
+            loading={statsDB.loading}
+            error={statsDB.error}
+            empty={statsItems.length === 0}
+            emptyText={
+              nav.collection === "vinyl"
+                ? "Ingen plater å telle ennå. Legg til en plate, så vises tallene her."
+                : "Ingen viner å telle ennå. Legg til en vin, så vises tallene her."
+            }
+          >
+            {nav.collection === "vinyl" ? (
+              <RecordStats records={recordDB.records} />
+            ) : (
+              <WineStats wines={wineDB.wines} onOpen={(wine) => openDetail(wine.id)} />
+            )}
+          </StatsScreen>
+        ) : !inCollection && nav.tab === "more" ? (
+          <MoreScreen wineDB={wineDB} recordDB={recordDB} onStats={openStats} />
         ) : !inCollection ? (
           <SearchScreen
             wines={wineDB.wines}

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 // hardware key included) pops it via popstate. The stack the user walks back
 // through is detalj → skjema → fane → out of the app.
 //
-// `tab` is one of list | add | search | more. Vin and Vinyl in the bottom bar
+// `tab` is one of list | add | search | more | stats. Vin and Vinyl in the bottom bar
 // are the list tab of each collection; "add" is a sub-view opened by the plus
 // button and carries `add: { ean, mode, term }` (a code to look up at once,
-// which mode to open in, or a search term to start from).
+// which mode to open in, or a search term to start from). "stats" is a sub-view
+// too, showing the collection named in `collection`.
 
 const HOME = { collection: "wine", tab: "list", detailId: null, form: null, add: null };
-const TABS = new Set(["list", "add", "search", "more"]);
+const TABS = new Set(["list", "add", "search", "more", "stats"]);
 
 /** A history entry written by an older version may name a tab that is gone. */
 function restore(saved) {
@@ -173,6 +174,13 @@ export function useNav() {
     [go]
   );
   const setTab = useCallback((tab) => go({ tab, detailId: null, form: null, add: null }), [go]);
+  const openStats = useCallback(
+    // `visit` tells one visit from the next, so a new one starts at the top.
+    (collection) => go({ collection, tab: "stats", detailId: null, form: null, add: null, visit: Date.now() }),
+    [go]
+  );
+  // The switch on the statistics screen: same screen, so no new history entry.
+  const switchStats = useCallback((collection) => go({ collection }, { replace: true }), [go]);
   const openAdd = useCallback(
     (collection, { ean = null, mode = null, term = null } = {}) =>
       go({ collection, tab: "add", detailId: null, form: null, add: { ean, mode, term } }),
@@ -211,6 +219,8 @@ export function useNav() {
     leaveAdd,
     setCollection,
     setTab,
+    openStats,
+    switchStats,
     openAdd,
     rememberAdd,
     openDetail,

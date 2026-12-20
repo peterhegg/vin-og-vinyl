@@ -1,11 +1,13 @@
 import CollectionLoadState from "./CollectionLoadState.jsx";
+import Icon from "./Icon.jsx";
 
 /**
  * What sits under a collection's controls: the summary line, the notices, and
  * then the entries, the "nothing matches" state or the first-run state. Knows
  * no domain fields (ADR-5); the collection passes texts and the rendered rows.
  *
- * `text`: { summary, noMatch, emptyTitle, emptyBody, addLabel }.
+ * `text`: { summary, noMatch, emptyTitle, emptyBody, addLabel }. `onStats`
+ * opens the statistics of the collection, next to the summary line.
  */
 export default function CollectionList({
   loading,
@@ -17,6 +19,7 @@ export default function CollectionList({
   onReset,
   onAdd,
   onImport,
+  onStats,
   children,
 }) {
   if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
@@ -43,9 +46,13 @@ export default function CollectionList({
 
   return (
     <>
-      <p className="summary" role="status">
-        {text.summary}
-      </p>
+      <div className="summary summary-row">
+        <p role="status">{text.summary}</p>
+        <button type="button" className="summary-link" onClick={onStats}>
+          <Icon name="chart" small />
+          Statistikk
+        </button>
+      </div>
       {notices}
       {shown === 0 ? (
         <div className="empty">

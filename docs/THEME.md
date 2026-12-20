@@ -71,7 +71,8 @@ Skygge bare på ark og den hevede plussknappen. Ingen gradient, ingen uskarphet.
 | Legg til | ＋ åpner kameraet. Modusbytte nederst: Strekkode · Søk · Manuelt. Sist brukte modus huskes |
 | Skjema | Seksjoner. Det viktigste først, resten under «Flere detaljer». «Lagre» fast nederst |
 | Søk | Egen samling, vin og vinyl samlet. Skann for å slå opp |
-| Mer | Lagring, sikkerhetskopi, gjenoppretting, Discogs-søk |
+| Mer | Statistikk, lagring, sikkerhetskopi, gjenoppretting, Discogs-søk |
+| Statistikk | Underskjerm fra oppsummeringslinjen i listene og fra Mer. Vin/Vinyl-bytte → tre nøkkeltall → verdi → (vin) drikkevindu og «Drikk først» → vurderinger 1–10 → fordelinger. Flate seksjoner, stolper i samlingens aksent med tallet skrevet ut |
 
 ## Tilstander
 

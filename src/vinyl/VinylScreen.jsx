@@ -31,6 +31,7 @@ export default function VinylScreen({
   onLeaveAdd,
   onScan,
   onImport,
+  onStats,
   onBack,
 }) {
   const { records, loading, error, stats, addRecord, updateRecord, deleteRecord, getCover } = db;
@@ -175,6 +176,7 @@ export default function VinylScreen({
         onReset={() => onFilters({ ...RECORD_FILTER_DEFAULTS, sort: filters.sort })}
         onAdd={onOpenAdd}
         onImport={onImport}
+        onStats={() => onStats("vinyl")}
         text={{
           summary,
           noMatch: "Ingen plater passer søket og filtrene du har satt.",

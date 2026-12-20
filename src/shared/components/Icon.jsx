@@ -109,6 +109,7 @@ const PATHS = {
       <circle cx="4.5" cy="18" r="1" {...dot} />
     </>
   ),
+  chart: <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
   external: (
     <>
