@@ -20,6 +20,7 @@
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
     flip: '<path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/>',
+    drag: '<circle cx="9" cy="6" r="1.4" ' + DOT + '/><circle cx="15" cy="6" r="1.4" ' + DOT + '/><circle cx="9" cy="12" r="1.4" ' + DOT + '/><circle cx="15" cy="12" r="1.4" ' + DOT + '/><circle cx="9" cy="18" r="1.4" ' + DOT + '/><circle cx="15" cy="18" r="1.4" ' + DOT + '/>',
   };
   const icon = function (name, cls) {
     if (!EXTRA[name]) return baseIcon(name, cls);
@@ -49,7 +50,8 @@
         '<span class="nav-ind">' + icon(ic) + '</span>' + text + '</button>';
     }
     return '<nav class="nav" aria-label="Hovedmeny">' + item('wine', 'Vin', 'wine') + item('vinyl', 'Vinyl', 'vinyl') +
-      item('evening', 'Kveld', 'moon') + item('search', 'Søk', 'search') + item('more', 'Mer', 'more') + '</nav>';
+      '<button type="button" class="nav-add" aria-label="Legg til">' + icon('plus') + '</button>' +
+      item('evening', 'Kveld', 'moon') + item('more', 'Mer', 'more') + '</nav>';
   }
   function option(icons, title, sub, checked) {
     return '<button type="button" class="kv-opt" role="radio" aria-checked="' + Boolean(checked) + '">' +
@@ -66,6 +68,11 @@
   function toggle(title, sub, on) {
     return '<div class="kv-toggle"><span class="stack"><span class="t-body">' + title + '</span>' +
       (sub ? '<span class="t-meta soft">' + sub + '</span>' : '') + '</span><span class="kv-sw' + (on ? '' : ' is-off') + '"></span></div>';
+  }
+
+  function check(title, sub, on) {
+    return '<div class="kv-checkrow"><span class="kv-box' + (on ? ' is-on' : '') + '">' + (on ? icon('check') : '') + '</span>' +
+      '<span class="stack"><span class="t-body">' + title + '</span>' + (sub ? '<span class="t-meta soft">' + sub + '</span>' : '') + '</span></div>';
   }
 
   // One wizard screen: step count, progress, question, control, Next.
@@ -122,6 +129,10 @@
       '<span class="tl-text"><span class="t-body">' + text + '</span>' + (meta ? '<span class="t-meta soft">' + meta + '</span>' : '') + '</span></div>';
   }
 
+  function timesSwitch(on) {
+    return '<div class="kv-times"><span class="t-label">Klokkeslett</span><span class="kv-sw' + (on ? '' : ' is-off') + '"></span></div>';
+  }
+
   function timelineRows() {
     return '<div class="kv-head t-label">Før gjestene kommer</div><div class="tl">' +
       tlRow('16:00', 'fridge', 'Cava i kjøleskapet', '3 t til 6–8 °C', true) +
@@ -145,13 +156,13 @@
 
   // 1. The tab itself, with the recommended bottom bar.
   S.push({
-    group: 'tab', title: '1 · Kveld-fanen', note: 'Første spørsmål ligger på selve fanen. Bunnlinjen som anbefalt: «+» er flyttet til listene.',
+    group: 'tab', title: '1 · Kveld-fanen', note: 'Første spørsmål ligger på selve fanen. Bunnlinjen som brukeren valgte: Kveld tar plassen til Søk, «+» blir i midten.',
     render: function () {
       return '<header class="head"><div class="head-row"><h1 class="t-screen">Planlegg kvelden</h1></div></header>' +
         '<div class="mk-body"><p class="pad t-body soft" style="padding-bottom:16px">Hva skal kvelden ha? Svar på noen spørsmål, eller hopp over dem.</p>' +
         '<div class="kv-opts" role="radiogroup">' +
         option(['wine', 'vinyl'], 'Vin og vinyl', '23 flasker i kjelleren · 68 plater', true) +
-        option(['wine'], 'Bare vin', 'Vinkjelleren, toppkarakterer og ønskeliste', false) +
+        option(['wine'], 'Bare vin', 'Vinkjelleren, Dine viner og ønskelisten', false) +
         option(['vinyl'], 'Bare vinyl', 'Samlingen og ønskelisten', false) + '</div>' +
         '<div class="sec"><div class="status-line t-meta soft">' + icon('offline', 'ic-sm') +
         '<span>Virker uten nett. Planen lagres ikke, men står til du lukker appen.</span></div></div>' +
@@ -192,14 +203,15 @@
   });
 
   S.push({
-    group: 'wizard', title: '5 · Flasker', note: 'Brukeren bestemmer antall, appen velger hvilke. Forslaget er ett glass per person per time.',
+    group: 'wizard', title: '5 · Flasker', note: 'Bare hvor mange som skal kjøpes, og hvor vinene kan komme fra. Ønskeviner du ikke har, er alltid med som «Må kjøpes».',
     render: function () {
-      return wizard(5, 10, 'Hvor mange flasker?', null,
-        '<div class="kv-ctl"><div class="group"><span class="field-label">I alt</span>' + big(4, 'flasker', 'Flasker i alt') +
-        '<div class="kv-hint t-meta"><span>Forslag: 3 til 4 personer i 4 timer</span><button type="button" class="btn-text">Bruk</button></div></div>' +
-        '<div class="group"><span class="field-label">Av dem kjøpes inn</span>' + big(1, 'flaske', 'Kjøpes inn') +
-        '<p class="t-meta soft">Resten tas fra Vinkjelleren. Der står 23 flasker.</p></div>' +
-        toggle('Ta med fra ønskelisten', 'Merkes «Må kjøpes»', true) + '</div>');
+      return wizard(5, 10, 'Hvor mange flasker skal du kjøpe inn?', 'Kvelden trenger ca. 3 flasker til 4 personer i 4 timer.',
+        '<div class="kv-ctl">' + big(1, 'flaske', 'Flasker å kjøpe') +
+        '<div class="kv-checks">' +
+        check('Hent fra Vinkjelleren', '23 flasker · fyller resten av kvelden', true) +
+        check('Hent fra listen', 'Viner du har gitt 7 eller mer · 14', true) +
+        check('Finn nye fra Vinmonopolet', 'Forslag fra AI, sjekket i Vinmonopolets søk. Krever nett.', false) +
+        '</div></div>');
     },
   });
 
@@ -234,18 +246,20 @@
     }).join('') + '</svg>';
   }
   S.push({
-    group: 'wizard', title: '8 · Stemning', note: 'Energien over kvelden. Steg 10 (artister) er fritekst med forslag fra samlingen, og har knappen «Lag planen».',
+    group: 'wizard', title: '8 · Stemninger i rekkefølge', note: 'Legg til stemninger og dra dem i den rekkefølgen kvelden skal gå. Hver får like mye tid. Steg 10 (artister) er fritekst med forslag og har knappen «Lag planen».',
     render: function () {
-      function opt(t, s, bars, on) {
-        return '<button type="button" class="kv-opt" role="radio" aria-checked="' + on + '"><span class="kv-radio"></span>' +
-          '<span class="kv-opt-text"><span class="t-name">' + t + '</span><span class="t-meta soft">' + s + '</span></span>' + curve(bars) + '</button>';
+      function seg(n, name, time, bars) {
+        return '<div class="kv-mood"><span class="kv-handle">' + icon('drag') + '</span><span class="kv-num">' + n + '</span>' +
+          '<span class="stack"><span class="t-name">' + name + '</span><span class="t-meta soft">' + time + '</span></span>' +
+          curve(bars) + iconBtn('close', 'Fjern ' + name) + '</div>';
       }
-      return wizard(8, 10, 'Hvilken stemning?', null,
-        '<div class="kv-ctl" style="padding-left:0;padding-right:0"><div class="kv-opts" role="radiogroup">' +
-        opt('Rolig', 'Lavt og jevnt hele kvelden', [1, 2, 2, 1, 1, 1, 1], false) +
-        opt('Avslappet', 'Litt løft i midten', [2, 2, 3, 3, 2, 2, 2], true) +
-        opt('Sosial', 'Bygger seg opp og holder', [2, 3, 3, 4, 4, 3, 3], false) +
-        opt('Fest', 'Stiger mot slutten', [3, 3, 4, 4, 5, 5, 5], false) + '</div></div>');
+      return wizard(8, 10, 'Hvordan skal kvelden gå?', 'Legg stemningene i rekkefølge. Dra for å flytte.',
+        '<div class="kv-ctl" style="padding-left:0;padding-right:0"><div class="kv-moods">' +
+        seg(1, 'Avslappet', '19:00–20:20', [2, 2, 2, 2, 2, 2, 2]) +
+        seg(2, 'Sosial', '20:20–21:40', [3, 3, 3, 3, 3, 3, 3]) +
+        seg(3, 'Ettertenksom', '21:40–23:00', [2, 2, 1, 1, 2, 1, 1]) + '</div>' +
+        '<div class="pad group"><span class="field-label">Legg til</span><div class="chip-wrap">' +
+        chip('Rolig') + chip('Romantisk') + chip('Groove') + chip('Fest') + chip('Nedtrapping') + '</div></div></div>');
     },
   });
 
@@ -256,7 +270,7 @@
         '<div class="kv-card">' + icon('sparkle') + '<div class="stack"><span class="t-label">Forbedre med AI</span>' +
         '<span class="t-meta soft">Bedre valg og begrunnelser, og forslag til vin å kjøpe.</span></div>' +
         '<div class="kv-card-actions"><button type="button" class="btn-text">Forbedre</button></div></div>' +
-        timelineRows() + '</div>';
+        timesSwitch(true) + timelineRows() + '</div>';
     },
   });
 
@@ -264,7 +278,7 @@
     group: 'plan', title: '10 · Plan: servering', note: 'Rekkefølge, tid, temperatur, lufting og glass. Snacks knyttet til vinen de passer til.',
     render: function () {
       return planHead('Servering') + '<div class="mk-body">' +
-        '<div class="kv-head t-label"><span>Vin i rekkefølge</span></div>' +
+        '<div class="kv-head t-label"><span>Vin i rekkefølge</span><button type="button" class="btn-text" style="min-height:32px">Endre</button></div>' +
         WINES.map(function (w, i) {
           const d = D.wine(w.id);
           return '<div class="kv-wine"><span class="kv-num">' + (i + 1) + '</span><span class="thumb">' + label(w.id) + '</span>' +
@@ -284,6 +298,7 @@
     group: 'plan', title: '11 · Plan: musikk', note: 'Hele plater, A før B, 1 min til å snu. «ca.» betyr at spilletiden er anslått. Ønskeplater merkes «Må kjøpes».',
     render: function () {
       return planHead('Musikk') + '<div class="mk-body">' +
+        '<div class="kv-head t-label"><span>6 plater · 12 sider</span><button type="button" class="btn-text" style="min-height:32px">Endre</button></div>' +
         RECORDS.map(function (r) {
           return '<div class="kv-rec"><span class="thumb">' + cover(r.art) + '</span><span class="kv-rec-text">' +
             '<span class="kv-rec-title"><span class="t-name">' + r.title + '</span>' + (r.buy ? '<span class="badge kv-buy">Må kjøpes</span>' : '') + '</span>' +
@@ -321,7 +336,7 @@
   });
 
   S.push({
-    group: 'ai', title: '13 · Forbedre med AI', note: 'Arket sier hva som sendes og hvor mange forbedringer som er igjen i dag.',
+    group: 'ai', title: '17 · Forbedre med AI', note: 'Arket sier hva som sendes og hvor mange forbedringer som er igjen i dag.',
     render: function () {
       return planHead('Tidslinje') + '<div class="mk-body">' + timelineRows() + '</div>' +
         '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Forbedre planen med AI">' +
@@ -335,7 +350,7 @@
   });
 
   S.push({
-    group: 'ai', title: '14 · Etter AI', note: 'Hver vin får en begrunnelse. Vinforslag vises bare når Vinmonopolets offisielle søk finner dem, med deres navn og uten pris.',
+    group: 'ai', title: '18 · Etter AI', note: 'Hver vin får en begrunnelse. Vinforslag vises bare når Vinmonopolets offisielle søk finner dem, med deres navn og uten pris.',
     render: function () {
       return planHead('Servering', true) + '<div class="mk-body">' +
         WINES.slice(1, 4).map(function (w, i) {
@@ -356,7 +371,7 @@
   });
 
   S.push({
-    group: 'more', title: '15 · Ønskeplate med butikklenker', note: 'Samme to knapper som i handlelisten. Søker på strekkoden når den finnes, ellers på navn.',
+    group: 'more', title: '19 · Ønskeplate med butikklenker', note: 'Samme to knapper som i handlelisten. Søker på strekkoden når den finnes, ellers på navn.',
     col: 'vinyl',
     render: function () {
       return '<header class="topbar">' + iconBtn('back', 'Tilbake') + '<span class="topbar-title"></span>' + iconBtn('edit', 'Rediger') + iconBtn('kebab', 'Mer') + '</header>' +
@@ -372,13 +387,91 @@
   });
 
   S.push({
-    group: 'more', title: '16 · Uten nett', note: 'Gratisplanen lages og vises som vanlig. Bare AI-knappen er av.',
+    group: 'more', title: '20 · Uten nett', note: 'Gratisplanen lages og vises som vanlig. Bare AI-knappen er av.',
     render: function () {
       return '<div class="banner t-meta">' + icon('offline', 'ic-sm') + '<span>Uten nett. Planen virker, AI krever nett.</span></div>' +
         planHead('Tidslinje') + '<div class="mk-body">' +
         '<div class="kv-card is-off">' + icon('sparkle') + '<div class="stack"><span class="t-label">Forbedre med AI</span>' +
         '<span class="t-meta">Krever nett. Gratisplanen virker uten.</span></div><div class="kv-card-actions"></div></div>' +
         timelineRows() + '</div>';
+    },
+  });
+
+  // ---------- Editing the plan ----------
+
+  S.push({
+    group: 'edit', title: '13 · Endre musikken', note: 'Dra i håndtaket for å flytte en plate; tidene regnes om med en gang. × fjerner, med «Angre». «Legg til plate» åpner arket i 14.',
+    render: function () {
+      const rows = [RECORDS[0], RECORDS[1], RECORDS[3], RECORDS[2], RECORDS[4], RECORDS[5]];
+      const times = [['19:00', '19:18'], ['19:36', '20:02'], ['20:24', '20:43'], ['21:05', '21:25'], ['21:45', '22:04'], ['22:20', '22:41']];
+      return '<header class="topbar">' + iconBtn('close', 'Avbryt') + '<h1 class="topbar-title t-title">Endre musikken</h1>' +
+        '<button type="button" class="btn-text" style="padding:0 12px">Ferdig</button></header>' +
+        '<div class="mk-body">' + rows.map(function (r, i) {
+          return '<div class="kv-rec kv-edit' + (i === 2 ? ' is-lifted' : '') + '"><span class="kv-handle">' + icon('drag') + '</span>' +
+            '<span class="thumb">' + cover(r.art) + '</span><span class="kv-rec-text">' +
+            '<span class="kv-rec-title"><span class="t-name">' + r.title + '</span></span>' +
+            '<span class="t-meta soft">' + times[i][0] + ' · ' + r.by.split(' · ')[0] + '</span></span>' +
+            iconBtn('close', 'Fjern ' + r.title) + '</div>';
+        }).join('') + '</div>' +
+        '<div class="kv-snack-bar t-meta"><span>In a Silent Way flyttet til 20:24</span><button type="button" class="btn-text">Angre</button></div>' +
+        '<div class="actionbar"><button type="button" class="btn btn-secondary btn-block">' + icon('plus', 'ic-sm') + 'Legg til plate</button></div>';
+    },
+  });
+
+  S.push({
+    group: 'edit', title: '14 · Legg til plate', note: 'Gjesten vil høre Nick Drake. Plata settes inn i den stemningsdelen den passer best, og kan dras etterpå.',
+    render: function () {
+      const pm = D.record('pinkmoon');
+      const blue = D.record('blue');
+      return planHead('Musikk') + '<div class="mk-body"></div>' +
+        '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Legg til plate" style="top:96px">' +
+        '<div class="sheet-handle"></div><div class="sheet-head"><h2 class="t-title">Legg til plate</h2>' + iconBtn('close', 'Lukk') + '</div>' +
+        '<div class="sheet-body sheet-body-top"><div class="searchfield is-focus">' + icon('search') + '<span class="value t-body">nick dr<i class="caret"></i></span>' + icon('close') + '</div>' +
+        '<div class="seg"><button type="button" aria-pressed="true">' + icon('check', 'ic-sm') + 'Samlingen</button><button type="button" aria-pressed="false">Ønskelisten</button></div></div>' +
+        '<div class="hit"><span class="thumb thumb-rec">' + cover('pinkmoon') + '</span><span class="stack"><span class="t-name">' + pm.title + '</span>' +
+        '<span class="t-meta soft">' + pm.artist + ' · ' + pm.year + ' · passer i «Ettertenksom»</span></span>' +
+        '<button type="button" class="btn btn-primary">Legg til</button></div>' +
+        '<div class="hit"><span class="thumb thumb-rec thumb-empty">' + icon('vinyl') + '</span><span class="stack"><span class="t-name">Bryter Layter</span>' +
+        '<span class="t-meta soft">Nick Drake · 1970 · passer i «Sosial»</span></span>' +
+        '<button type="button" class="btn btn-secondary">Legg til</button></div>' +
+        '<p class="kv-note t-meta">Legges inn der den passer best. Du kan flytte den etterpå.</p>' +
+        '<div class="spacer"></div><div class="kv-snack-bar t-meta" style="position:static;margin:12px var(--gutter) 16px"><span>Pink Moon lagt inn kl. 22:20, etter A Love Supreme</span><button type="button" class="btn-text">Angre</button></div></div>';
+    },
+  });
+
+  S.push({
+    group: 'edit', title: '15 · Legg til vin', note: 'Fra kjelleren, Dine viner, ønskelisten eller Vinmonopolets offisielle søk. En ny vin derfra kommer på handlelisten som «Må kjøpes», uten pris.',
+    render: function () {
+      return planHead('Servering') + '<div class="mk-body"></div>' +
+        '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Legg til vin" style="top:96px">' +
+        '<div class="sheet-handle"></div><div class="sheet-head"><h2 class="t-title">Legg til vin</h2>' + iconBtn('close', 'Lukk') + '</div>' +
+        '<div class="sheet-body sheet-body-top"><div class="searchfield is-focus">' + icon('search') + '<span class="value t-body">riesling<i class="caret"></i></span>' + icon('close') + '</div>' +
+        '<div class="chip-wrap">' + chip('Kjelleren', true) + chip('Dine viner') + chip('Ønskeliste') + chip('Vinmonopolet') + '</div></div>' +
+        '<div class="hit"><span class="thumb thumb-wine">' + label('riesling') + '</span><span class="stack"><span class="t-name">Riesling Kabinett Wehlener Sonnenuhr</span>' +
+        '<span class="t-meta soft">2021 · 3 flasker · blir nr. 2, før Chablis</span></span>' +
+        '<button type="button" class="btn btn-primary">Legg til</button></div>' +
+        '<p class="kv-note t-meta">Settes inn på riktig plass i serveringsrekkefølgen. Planen får én flaske mer; endre antall på raden.</p></div>';
+    },
+  });
+
+  S.push({
+    group: 'edit', title: '16 · Uten klokkeslett', note: 'Bryteren øverst slår av tidene i alle faner. Rekkefølgen står; forberedelser vises som «før gjestene kommer», plater som hele plater.',
+    render: function () {
+      function row(mark, text, meta) { return tlRow('', mark, text, meta); }
+      return planHead('Tidslinje') + '<div class="mk-body">' + timesSwitch(false) +
+        '<div class="kv-head t-label">Før gjestene kommer</div><div class="tl kv-notimes">' +
+        row('fridge', 'Cava i kjøleskapet', '3 t før') +
+        row('fridge', 'Chablis i kjøleskapet', '2–3 t før') +
+        row('cheese', 'Ta osten ut av kjøleskapet', '1 t før') +
+        '</div><div class="kv-head t-label">Avslappet</div><div class="tl kv-notimes">' +
+        row('dot-sparkling', 'Cava Brut Reserva', 'Først · mandler og oliven') +
+        row('vinyl', 'Getz/Gilberto', 'Side A og B') +
+        row('vinyl', 'Kind of Blue', 'Side A og B') +
+        row('dot-white', 'Chablis Premier Cru Vaillons', 'Så · hvitmuggost') +
+        '</div><div class="kv-head t-label">Sosial</div><div class="tl kv-notimes">' +
+        row('vinyl', 'The Black Saint and the Sinner Lady', 'Side A og B') +
+        row('dot-red', 'Morgon Côte du Py', 'Sett 30 min i kjøleskap først') +
+        '</div></div>';
     },
   });
 
@@ -389,7 +482,8 @@
   const GROUPS = [
     { id: 'tab', title: 'Fanen', note: 'Ny fane i bunnlinjen. Kveld er nøytral (verken vinrød eller plateturkis).' },
     { id: 'wizard', title: 'Veiviseren', note: 'Ti spørsmål når både vin og vinyl er valgt; færre ellers. Alle kan hoppes over.' },
-    { id: 'plan', title: 'Planen', note: 'Gratis, laget av faste regler i telefonen. Eksempel: 4 personer, ost og spekemat, 4 flasker (1 kjøpes), jazz fra 50- til 70-tallet, avslappet.' },
+    { id: 'plan', title: 'Planen', note: 'Slik ser planen ut når den er klar. Gratis, laget av faste regler i telefonen. Eksempel: 4 personer, ost og spekemat, 1 flaske kjøpes og 3 hentes fra kjelleren, jazz fra 50- til 70-tallet, avslappet → sosial → ettertenksom.' },
+    { id: 'edit', title: 'Endre planen', note: 'Legg til gjestenes ønsker, flytt plater, fjern, og slå av klokkeslett når planen ikke trenger å styre hvert minutt. Endringene blir med om planen lages på nytt eller forbedres med AI.' },
     { id: 'ai', title: 'Forbedre med AI', note: 'Én Worker-rute mot Claude med eget dags- og månedstak. Reglene regner fortsatt ut tidene.' },
     { id: 'more', title: 'Butikklenker og uten nett', note: '' },
   ];

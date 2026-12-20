@@ -148,3 +148,29 @@
 @media (max-width: 440px) {
   .kv-grid { padding: 0; gap: 28px 0; }
 }
+
+/* Step 5: where the wine may come from */
+.kv-checks { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.kv-checkrow { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.kv-checkrow .kv-box { margin-top: 2px; }
+.kv-checkrow .stack { display: flex; flex-direction: column; min-width: 0; }
+
+/* Step 8: moods in order */
+.kv-moods { border-top: 1px solid var(--line); }
+.kv-mood { display: grid; grid-template-columns: 24px 24px minmax(0, 1fr) auto 48px; column-gap: 10px; align-items: center; min-height: 64px; padding: 4px 4px 4px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface); }
+.kv-mood .stack { display: flex; flex-direction: column; min-width: 0; }
+.kv-handle { display: grid; place-items: center; color: var(--text-soft); cursor: grab; }
+.kv-handle .ic { width: 20px; height: 20px; }
+.kv-num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 700; }
+
+/* Plan: times on/off */
+.kv-times { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface); }
+.kv-notimes .tl-row { grid-template-columns: 24px minmax(0, 1fr); }
+.kv-notimes .tl-time { display: none; }
+
+/* Editing the plan */
+.kv-rec.kv-edit { grid-template-columns: 24px 48px minmax(0, 1fr) 48px; align-items: center; padding: 6px 4px 6px var(--gutter); }
+.kv-rec.kv-edit .thumb { width: 48px; height: 48px; }
+.kv-rec.kv-edit.is-lifted { position: relative; z-index: 1; box-shadow: 0 6px 18px rgba(28, 26, 24, 0.22); border-color: transparent; transform: translateY(-4px); }
+.kv-snack-bar { position: absolute; left: 12px; right: 12px; bottom: 92px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 8px 0 16px; border-radius: 6px; background: var(--text); color: var(--bg); }
+.mk .kv-snack-bar .btn-text { color: #f0c9d6; min-height: 40px; }
