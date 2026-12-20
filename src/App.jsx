@@ -64,7 +64,9 @@ export default function App() {
               { value: "vinyl", label: "Vinyl" },
             ]}
           />
-          {nav.tab === "list" && (
+          {/* "0 viner" before the database has answered, or when it could not be
+              opened, would read as data loss (K-07). */}
+          {nav.tab === "list" && !wineDB.loading && !recordDB.loading && !wineDB.error && !recordDB.error && (
             <p className="collection-count">
               <strong data-active={nav.collection === "wine"}>{wineDB.wines.length}</strong>
               {wineDB.wines.length === 1 ? " vin" : " viner"}

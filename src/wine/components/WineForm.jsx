@@ -1,29 +1,88 @@
 import { useState } from "react";
-import { createWine, WINE_TYPES, WINE_STATUS } from "../wineSchema.js";
+import {
+  createWine,
+  withStatus,
+  vintageMax,
+  YEAR_RANGE,
+  WINE_TYPES,
+  WINE_STATUS,
+  WINE_STATUS_LABEL,
+} from "../wineSchema.js";
+import { findDuplicateWine } from "../../shared/localMatch.js";
+import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
+import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import RatingInput from "../../shared/components/RatingInput.jsx";
 import PhotoCapture from "../../shared/components/PhotoCapture.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
+import FieldError from "../../shared/components/FieldError.jsx";
+import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
+import FormFooter from "../../shared/components/FormFooter.jsx";
 
 const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
 
-/** Full editable wine form, prefilled from `initial` (API result, existing wine, or blank). */
-export default function WineForm({ initial, onSave, onCancel }) {
-  const [wine, setWine] = useState(() => createWine(initial));
+function validateWine(w) {
+  const errors = collectErrors({
+    vintage: checkYear(w.vintage, { min: YEAR_RANGE.min, max: vintageMax(), what: "Årgang" }),
+    alcohol: checkRange(w.alcoholPct, { max: 100, what: "Alkohol" }),
+    volume: checkRange(w.volumeLitre, { max: 100, what: "Volum" }),
+    price: checkRange(w.priceNOK, { max: 1e9, what: "Pris" }),
+    drinkFrom: checkYear(w.drinkFrom, { ...YEAR_RANGE, what: "«Drikk fra»" }),
+    drinkBy: checkYear(w.drinkBy, { ...YEAR_RANGE, what: "«Drikk innen»" }),
+  });
+  if (!errors.drinkFrom && !errors.drinkBy && w.drinkFrom != null && w.drinkBy != null && w.drinkBy < w.drinkFrom) {
+    errors.drinkBy = "«Drikk innen» kan ikke være før «Drikk fra».";
+  }
+  return errors;
+}
 
-  const set = (patch) => setWine((w) => ({ ...w, ...patch }));
+/**
+ * Full editable wine form, prefilled from `initial` (API result, existing wine, or blank).
+ * `wines` is the cellar, used to warn before saving a second copy of a wine.
+ */
+export default function WineForm({ initial, wines = [], onSave, onCancel, onOpenExisting }) {
+  const [wine, setWine] = useState(() => createWine(initial));
+  const [errors, setErrors] = useState({});
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const { busy: saving, error: saveError, run } = useSaveGuard({ holdAfterSuccess: true });
+
+  // Only a new wine can be an accidental second copy; editing one of two that
+  // share a barcode should not nag on every save.
+  const isNew = !wines.some((w) => w.id === wine.id);
+  const duplicate = isNew ? findDuplicateWine(wines, wine) : null;
+
+  const set = (patch) => {
+    setWine((w) => ({ ...w, ...patch }));
+    setConfirmDuplicate(false);
+    // Errors clear on the next edit; a value still wrong is caught again on save.
+    if (Object.keys(errors).length) setErrors({});
+  };
 
   const submit = (e) => {
     e.preventDefault();
-    const next = { ...wine };
-    next.tastedAt =
-      next.status === WINE_STATUS.TASTED
-        ? next.tastedAt ?? new Date().toISOString()
-        : null;
-    onSave(createWine(next));
+    const found = validateWine(wine);
+    if (Object.keys(found).length) {
+      setErrors(found);
+      document.getElementById(Object.keys(found)[0])?.focus();
+      return;
+    }
+    if (duplicate && !confirmDuplicate) {
+      setConfirmDuplicate(true);
+      return;
+    }
+    run(() => onSave(createWine(withStatus(wine))));
   };
 
   return (
     <form onSubmit={submit} className="stack">
+      {duplicate && (
+        <DuplicateNotice
+          title={`${duplicate.name || "Uten navn"}${duplicate.vintage ? ` ${duplicate.vintage}` : ""}`}
+          status={WINE_STATUS_LABEL[duplicate.status]}
+          where="i kjelleren"
+          onOpen={onOpenExisting ? () => onOpenExisting(duplicate.id) : null}
+        />
+      )}
+
       <SegmentedToggle
         ariaLabel="Status"
         value={wine.status}
@@ -66,9 +125,12 @@ export default function WineForm({ initial, onSave, onCancel }) {
           <input
             id="vintage"
             type="number"
+            inputMode="numeric"
             value={wine.vintage ?? ""}
             onChange={(e) => set({ vintage: numOrNull(e.target.value) })}
+            {...errorProps(errors, "vintage")}
           />
+          <FieldError errors={errors} field="vintage" />
         </div>
       </div>
 
@@ -122,9 +184,12 @@ export default function WineForm({ initial, onSave, onCancel }) {
             id="alcohol"
             type="number"
             step="0.1"
+            inputMode="decimal"
             value={wine.alcoholPct ?? ""}
             onChange={(e) => set({ alcoholPct: numOrNull(e.target.value) })}
+            {...errorProps(errors, "alcohol")}
           />
+          <FieldError errors={errors} field="alcohol" />
         </div>
         <div className="field">
           <label htmlFor="volume">Volum (l)</label>
@@ -132,18 +197,24 @@ export default function WineForm({ initial, onSave, onCancel }) {
             id="volume"
             type="number"
             step="0.01"
+            inputMode="decimal"
             value={wine.volumeLitre ?? ""}
             onChange={(e) => set({ volumeLitre: numOrNull(e.target.value) })}
+            {...errorProps(errors, "volume")}
           />
+          <FieldError errors={errors} field="volume" />
         </div>
         <div className="field">
           <label htmlFor="price">Pris (kr)</label>
           <input
             id="price"
             type="number"
+            inputMode="decimal"
             value={wine.priceNOK ?? ""}
             onChange={(e) => set({ priceNOK: numOrNull(e.target.value) })}
+            {...errorProps(errors, "price")}
           />
+          <FieldError errors={errors} field="price" />
         </div>
       </div>
 
@@ -197,29 +268,46 @@ export default function WineForm({ initial, onSave, onCancel }) {
           <input
             id="drinkFrom"
             type="number"
+            inputMode="numeric"
             value={wine.drinkFrom ?? ""}
             onChange={(e) => set({ drinkFrom: numOrNull(e.target.value) })}
+            {...errorProps(errors, "drinkFrom")}
           />
+          <FieldError errors={errors} field="drinkFrom" />
         </div>
         <div className="field">
           <label htmlFor="drinkBy">Drikk innen (år)</label>
           <input
             id="drinkBy"
             type="number"
+            inputMode="numeric"
             value={wine.drinkBy ?? ""}
             onChange={(e) => set({ drinkBy: numOrNull(e.target.value) })}
+            {...errorProps(errors, "drinkBy")}
           />
+          <FieldError errors={errors} field="drinkBy" />
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="cellarLocation">Kjellerplassering</label>
-        <input
-          id="cellarLocation"
-          placeholder="f.eks. Hylle 3, rom B"
-          value={wine.cellarLocation}
-          onChange={(e) => set({ cellarLocation: e.target.value })}
-        />
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor="cellarLocation">Kjellerplassering</label>
+          <input
+            id="cellarLocation"
+            placeholder="f.eks. Hylle 3, rom B"
+            value={wine.cellarLocation}
+            onChange={(e) => set({ cellarLocation: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="barcode">Strekkode</label>
+          <input
+            id="barcode"
+            inputMode="numeric"
+            value={wine.barcode ?? ""}
+            onChange={(e) => set({ barcode: e.target.value.trim() || null })}
+          />
+        </div>
       </div>
 
       <PhotoCapture
@@ -228,14 +316,13 @@ export default function WineForm({ initial, onSave, onCancel }) {
         onChange={(labelImageBase64) => set({ labelImageBase64 })}
       />
 
-      <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={onCancel}>
-          Avbryt
-        </button>
-        <button type="submit" className="btn btn-primary" style={{ flex: 2 }}>
-          Lagre
-        </button>
-      </div>
+      <FormFooter
+        saving={saving}
+        saveError={saveError}
+        hasErrors={Object.keys(errors).length > 0}
+        confirmDuplicate={confirmDuplicate}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFocusOnMount } from "../../shared/useFocusOnMount.js";
+import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import RatingInput from "../../shared/components/RatingInput.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import {
@@ -24,6 +25,8 @@ const dateOnly = (iso) => (iso ? String(iso).slice(0, 10) : null);
 export default function RecordDetail({ record, cover, onEdit, onDelete, onBack, onSetStatus }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const headingRef = useFocusOnMount();
+  // Writes here can fail (storage full, DB blocked); say so (K-06).
+  const { busy, error, run } = useSaveGuard();
   const year = musicYear(record);
   const hero = cover || record.coverThumbBase64;
 
@@ -55,12 +58,20 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onBack, 
       <SegmentedToggle
         ariaLabel="Status"
         value={record.status}
-        onChange={onSetStatus}
+        onChange={(status) =>
+          status !== record.status && run(() => onSetStatus(status), "Klarte ikke å endre status. Prøv igjen.")
+        }
         options={[
           { value: RECORD_STATUS.OWNED, label: RECORD_STATUS_LABEL[RECORD_STATUS.OWNED] },
           { value: RECORD_STATUS.WISH, label: RECORD_STATUS_LABEL[RECORD_STATUS.WISH] },
         ]}
       />
+
+      {error && (
+        <p className="error-text" role="alert" style={{ margin: 0 }}>
+          {error}
+        </p>
+      )}
 
       {record.myNotes && <div className="note-block">{record.myNotes}</div>}
       {record.pressingNote && <p className="hint" style={{ margin: 0 }}>{record.pressingNote}</p>}
@@ -116,7 +127,12 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onBack, 
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
               Behold plata
             </button>
-            <button type="button" className="btn btn-danger" onClick={() => onDelete(record.id)}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={() => run(() => onDelete(record.id), "Klarte ikke å slette plata. Prøv igjen.")}
+            >
               Slett for godt
             </button>
           </>

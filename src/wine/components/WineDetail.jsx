@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useFocusOnMount } from "../../shared/useFocusOnMount.js";
+import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import RatingInput from "../../shared/components/RatingInput.jsx";
+import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
+import { WINE_STATUS, WINE_STATUS_LABEL } from "../wineSchema.js";
 
 const Row = ({ label, value }) =>
   value ? (
@@ -10,10 +13,18 @@ const Row = ({ label, value }) =>
     </div>
   ) : null;
 
+const formatDate = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && Number.isFinite(d.getTime()) ? d.toLocaleDateString("nb-NO") : null;
+};
+
 /** Full-page single-wine view. */
-export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, onBack }) {
+export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, onSetStatus, onBack }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const headingRef = useFocusOnMount();
+  // Every write here can fail (storage full, DB blocked); say so instead of
+  // failing silently (K-06).
+  const { busy, error, run } = useSaveGuard();
 
   return (
     <div className="stack" style={{ paddingTop: "var(--sp-3)" }}>
@@ -42,10 +53,25 @@ export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, 
 
       {wine.myScore != null && <RatingInput glyph="cork" value={wine.myScore} readOnly size={22} />}
 
+      <SegmentedToggle
+        ariaLabel="Status"
+        value={wine.status}
+        onChange={(status) =>
+          status !== wine.status && run(() => onSetStatus(status), "Klarte ikke å endre status. Prøv igjen.")
+        }
+        options={[
+          { value: WINE_STATUS.TASTED, label: WINE_STATUS_LABEL[WINE_STATUS.TASTED] },
+          { value: WINE_STATUS.WISH, label: WINE_STATUS_LABEL[WINE_STATUS.WISH] },
+        ]}
+      />
+
       <button
         type="button"
         className="btn btn-ghost"
-        onClick={() => onToggleWantAgain(!wine.wantAgain)}
+        disabled={busy}
+        onClick={() =>
+          run(() => onToggleWantAgain(!wine.wantAgain), "Klarte ikke å lagre endringen. Prøv igjen.")
+        }
         aria-pressed={wine.wantAgain}
         style={{ alignSelf: "flex-start" }}
       >
@@ -57,7 +83,14 @@ export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, 
 
       {wine.myNotes && <div className="note-block">{wine.myNotes}</div>}
 
+      {error && (
+        <p className="error-text" role="alert" style={{ margin: 0 }}>
+          {error}
+        </p>
+      )}
+
       <dl className="detail-table" style={{ margin: 0 }}>
+        <Row label="Smakt" value={wine.status === WINE_STATUS.TASTED ? formatDate(wine.tastedAt) : null} />
         <Row label="Type" value={wine.type} />
         <Row label="Druer" value={wine.grapes?.join(", ")} />
         <Row label="Subregion" value={wine.subregion} />
@@ -69,6 +102,7 @@ export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, 
         <Row label="Kjøpt hos" value={wine.purchasedAt} />
         <Row label="Antall flasker" value={wine.quantity > 0 ? wine.quantity : null} />
         <Row label="Kjellerplassering" value={wine.cellarLocation} />
+        <Row label="Strekkode" value={wine.barcode} />
         <Row
           label="Drikkevindu"
           value={wine.drinkFrom || wine.drinkBy ? `${wine.drinkFrom ?? "?"} – ${wine.drinkBy ?? "?"}` : null}
@@ -103,7 +137,12 @@ export default function WineDetail({ wine, onEdit, onDelete, onToggleWantAgain, 
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
               Behold vinen
             </button>
-            <button type="button" className="btn btn-danger" onClick={() => onDelete(wine.id)}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={() => run(() => onDelete(wine.id), "Klarte ikke å slette vinen. Prøv igjen.")}
+            >
               Slett for godt
             </button>
           </>

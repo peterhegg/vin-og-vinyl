@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { filterAndSortRecords, SORT } from "./useRecordDB.js";
 import Glyph from "../shared/components/Glyph.jsx";
 import ScreenTitle from "../shared/components/ScreenTitle.jsx";
+import CollectionLoadState from "../shared/components/CollectionLoadState.jsx";
 import RecordFilterBar from "./components/RecordFilterBar.jsx";
 import RecordSearch from "./components/RecordSearch.jsx";
 import RecordForm from "./components/RecordForm.jsx";
@@ -11,7 +12,7 @@ import RecordDetail from "./components/RecordDetail.jsx";
 // Content for the vinyl collection. Navigation chrome lives in App; this renders
 // whichever screen `nav` points at.
 export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm, onBack }) {
-  const { records, addRecord, updateRecord, deleteRecord, getCover } = db;
+  const { records, loading, error, addRecord, updateRecord, deleteRecord, getCover } = db;
   const [filters, setFilters] = useState({ sort: SORT.NEWEST });
   const [detailCover, setDetailCover] = useState(null);
 
@@ -27,6 +28,7 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
     };
   }, [nav.detailId, getCover]);
 
+  // Errors propagate to the form, which shows them and stays open (K-06).
   const save = async (next, cover) => {
     if (next.id && records.some((r) => r.id === next.id)) await updateRecord(next, cover);
     else await addRecord(next, cover);
@@ -61,8 +63,10 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
         <RecordForm
           initial={nav.form.initial}
           initialCover={nav.form.cover}
+          records={records}
           onSave={save}
           onCancel={onBack}
+          onOpenExisting={onOpenDetail}
         />
       </div>
     );
@@ -78,12 +82,16 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
           </p>
         )}
         <RecordSearch
+          records={records}
           onSelect={({ record, cover }) => onOpenForm({ initial: record, cover })}
-          onManual={() => onOpenForm({ initial: {}, cover: null })}
+          onManual={(initial) => onOpenForm({ initial, cover: null })}
+          onOpenExisting={onOpenDetail}
         />
       </div>
     );
   }
+
+  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
 
   return (
     <div className="stack">

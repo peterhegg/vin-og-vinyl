@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createWine } from "./wineSchema.js";
 import { openDB, reqToPromise, getStore, STORE } from "../shared/idb.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
+import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
 
 // The database itself is owned by src/shared/idb.js — name, version and upgrade
 // ladder live there so the wine and vinyl hooks can never disagree (ADR-3).
@@ -49,6 +50,16 @@ export const SORT = {
 
 const norm = (s) => (s ?? "").toString().toLowerCase().trim();
 
+/** Everything the free-text search looks through, folded (K-08). */
+export function wineSearchText(w) {
+  return [
+    w.name, w.producer, w.supplier, w.country, w.region, w.subregion, w.type,
+    w.vintage, w.cellarLocation, w.barcode, w.myNotes, ...(w.grapes || []),
+  ]
+    .map(fold)
+    .join(" ");
+}
+
 export function filterAndSortWines(wines, filters = {}) {
   const {
     status,
@@ -63,21 +74,18 @@ export function filterAndSortWines(wines, filters = {}) {
     sort = SORT.NEWEST,
   } = filters;
 
+  // Matching folds case and accents ("rose" finds "Rosévin"); sorting keeps them.
   let out = wines.filter((w) => {
     if (status && w.status !== status) return false;
     if (type && w.type !== type) return false;
     if (wantAgain && !w.wantAgain) return false;
-    if (country && !norm(w.country).includes(norm(country))) return false;
-    if (region && !(norm(w.region).includes(norm(region)) || norm(w.subregion).includes(norm(region)))) return false;
-    if (producer && !norm(w.producer).includes(norm(producer))) return false;
-    if (supplier && !norm(w.supplier).includes(norm(supplier))) return false;
-    if (grape && !w.grapes.some((g) => norm(g).includes(norm(grape)))) return false;
+    if (country && !fold(w.country).includes(fold(country))) return false;
+    if (region && !(fold(w.region).includes(fold(region)) || fold(w.subregion).includes(fold(region)))) return false;
+    if (producer && !fold(w.producer).includes(fold(producer))) return false;
+    if (supplier && !fold(w.supplier).includes(fold(supplier))) return false;
+    if (grape && !w.grapes.some((g) => fold(g).includes(fold(grape)))) return false;
     if (search) {
-      const q = norm(search);
-      const hay = [w.name, w.producer, w.region, w.subregion, w.myNotes, ...(w.grapes || [])]
-        .map(norm)
-        .join(" ");
-      if (!hay.includes(q)) return false;
+      if (!matchesAllWords(wineSearchText(w), search)) return false;
     }
     return true;
   });
@@ -116,6 +124,7 @@ export function useWineDB() {
     try {
       const all = await dbGetAllWines();
       setWines(all);
+      setError(null);
     } catch (e) {
       setError(e);
     } finally {
@@ -127,10 +136,15 @@ export function useWineDB() {
     refresh();
   }, [refresh]);
 
+  // Upsert in state too: a second save of the same new wine (double tap, retry)
+  // must replace, not append — the DB already does `put` by id (K-05).
   const addWine = useCallback(async (wine) => {
     const rec = await dbAddWine(wine);
     markCollectionChanged();
-    setWines((prev) => [...prev, rec]);
+    setWines((prev) => {
+      const i = prev.findIndex((w) => w.id === rec.id);
+      return i === -1 ? [...prev, rec] : prev.map((w) => (w.id === rec.id ? rec : w));
+    });
     return rec;
   }, []);
 

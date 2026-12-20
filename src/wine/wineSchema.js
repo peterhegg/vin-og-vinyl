@@ -34,6 +34,28 @@ export const WINE_STATUS = {
   WISH: "ønske",
 };
 
+export const WINE_STATUS_LABEL = {
+  [WINE_STATUS.TASTED]: "Smakt",
+  [WINE_STATUS.WISH]: "Ønskeliste",
+};
+
+/** Upper bound for a vintage the user can type: nothing is bottled further ahead. */
+export const vintageMax = () => new Date().getFullYear() + 1;
+export const YEAR_RANGE = YEAR;
+
+/**
+ * The one rule for `tastedAt`: a tasted wine keeps its first tasting date (or
+ * gets today), a wish-list wine has none. Used by the form, the screen and the
+ * detail view's status switch.
+ */
+export function withStatus(wine, status = wine.status) {
+  return {
+    ...wine,
+    status,
+    tastedAt: status === WINE_STATUS.TASTED ? wine.tastedAt ?? new Date().toISOString() : null,
+  };
+}
+
 export const WINE_TYPES = [
   "Rødvin",
   "Hvitvin",

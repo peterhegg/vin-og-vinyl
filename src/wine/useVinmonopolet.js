@@ -59,7 +59,9 @@ export function useVinmonopolet() {
   }, []);
 
   const search = useCallback((term) => run("search", { q: term }), [run]);
-  const lookupBarcode = useCallback((ean) => run("barcode", { ean }), [run]);
+  // No barcode lookup: the products API has no EAN parameter, and the deployed
+  // Worker may still answer one with unrelated products (K-04). Scans are
+  // matched against the user's own cellar instead (WineSearch).
 
   const clear = useCallback(() => {
     abortRef.current?.abort();
@@ -68,5 +70,5 @@ export function useVinmonopolet() {
     setLoading(false);
   }, []);
 
-  return { results, loading, error, search, lookupBarcode, clear };
+  return { results, loading, error, search, clear };
 }

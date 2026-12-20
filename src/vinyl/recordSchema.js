@@ -48,8 +48,8 @@ export const RECORD_FORMATS = [
   "Picture Disc", "Coloured", "Gatefold", "180g", "45 RPM",
 ];
 
-const YEAR_MIN = 1880; // earlier than any pressing anyone is likely to shelve
-const yearMax = () => new Date().getFullYear() + 1;
+export const YEAR_MIN = 1880; // earlier than any pressing anyone is likely to shelve
+export const yearMax = () => new Date().getFullYear() + 1;
 
 export function clampRating(v) {
   const n = Math.round(Number(v));

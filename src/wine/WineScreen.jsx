@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { filterAndSortWines, SORT } from "./useWineDB.js";
-import { WINE_STATUS } from "./wineSchema.js";
+import { withStatus } from "./wineSchema.js";
 import Glyph from "../shared/components/Glyph.jsx";
 import ScreenTitle from "../shared/components/ScreenTitle.jsx";
+import CollectionLoadState from "../shared/components/CollectionLoadState.jsx";
 import WineSearch from "./components/WineSearch.jsx";
 import WineForm from "./components/WineForm.jsx";
 import WineCard from "./components/WineCard.jsx";
@@ -12,16 +13,15 @@ import WineFilterBar from "./components/WineFilterBar.jsx";
 // Content for the wine collection. Navigation chrome (segment, bottom nav) lives
 // in App; this renders whichever screen `nav` points at.
 export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }) {
-  const { wines, addWine, updateWine, deleteWine } = db;
+  const { wines, loading, error, addWine, updateWine, deleteWine } = db;
   const [filters, setFilters] = useState({ sort: SORT.NEWEST });
 
   const visible = useMemo(() => filterAndSortWines(wines, filters), [wines, filters]);
   const detailWine = wines.find((w) => w.id === nav.detailId) || null;
 
+  // Errors propagate to the form, which shows them and stays open (K-06).
   const save = async (wine) => {
-    const next = { ...wine };
-    next.tastedAt =
-      next.status === WINE_STATUS.TASTED ? next.tastedAt ?? new Date().toISOString() : null;
+    const next = withStatus(wine);
     if (wine.id && wines.some((w) => w.id === wine.id)) await updateWine(next);
     else await addWine(next);
     onBack();
@@ -38,6 +38,7 @@ export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }
           onBack();
         }}
         onToggleWantAgain={(wantAgain) => updateWine({ ...detailWine, wantAgain })}
+        onSetStatus={(status) => updateWine(withStatus(detailWine, status))}
       />
     );
   }
@@ -46,7 +47,13 @@ export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }
     return (
       <div style={{ paddingTop: "var(--sp-3)" }}>
         <ScreenTitle>{nav.form.initial?.id ? "Rediger vin" : "Ny vin"}</ScreenTitle>
-        <WineForm initial={nav.form.initial} onSave={save} onCancel={onBack} />
+        <WineForm
+          initial={nav.form.initial}
+          wines={wines}
+          onSave={save}
+          onCancel={onBack}
+          onOpenExisting={onOpenDetail}
+        />
       </div>
     );
   }
@@ -56,12 +63,16 @@ export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }
       <div style={{ paddingTop: "var(--sp-3)" }}>
         <ScreenTitle>Legg til vin</ScreenTitle>
         <WineSearch
+          wines={wines}
           onSelect={(product) => onOpenForm({ initial: product })}
-          onManual={() => onOpenForm({ initial: {} })}
+          onManual={(initial) => onOpenForm({ initial })}
+          onOpenExisting={onOpenDetail}
         />
       </div>
     );
   }
+
+  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
 
   return (
     <div className="stack">

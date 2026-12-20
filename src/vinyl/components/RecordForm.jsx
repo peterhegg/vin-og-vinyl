@@ -12,9 +12,31 @@ import {
   RECORD_FORMATS,
   GOLDMINE,
   GOLDMINE_LABEL,
+  YEAR_MIN,
+  yearMax,
+  recordLabel,
 } from "../recordSchema.js";
+import { findDuplicateRecord } from "../../shared/localMatch.js";
+import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
+import { useSaveGuard } from "../../shared/useSaveGuard.js";
+import FieldError from "../../shared/components/FieldError.jsx";
+import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
+import FormFooter from "../../shared/components/FormFooter.jsx";
 
 const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
+
+// Fields behind "Flere detaljer": an error there must open the section first.
+const MORE_FIELDS = new Set(["purchasePriceNOK", "estimatedValueNOK"]);
+
+function validateRecord(r) {
+  const years = { min: YEAR_MIN, max: yearMax() };
+  return collectErrors({
+    releaseYear: checkYear(r.releaseYear, { ...years, what: "Utgivelsesår" }),
+    originalYear: checkYear(r.originalYear, { ...years, what: "Originalår" }),
+    purchasePriceNOK: checkRange(r.purchasePriceNOK, { max: 1e9, what: "Prisen" }),
+    estimatedValueNOK: checkRange(r.estimatedValueNOK, { max: 1e9, what: "Verdien" }),
+  });
+}
 
 const splitList = (s) => {
   const seen = new Set();
@@ -50,13 +72,35 @@ const GradeSelect = ({ id, label, value, onChange }) => (
  * The core stays short for quick shelf entry; the rest sits behind "Flere
  * detaljer", opened by default when there's already data to edit.
  */
-export default function RecordForm({ initial, initialCover = null, onSave, onCancel }) {
+export default function RecordForm({
+  initial,
+  initialCover = null,
+  records = [],
+  onSave,
+  onCancel,
+  onOpenExisting,
+}) {
   const [record, setRecord] = useState(() => createRecord(initial));
   const [cover, setCover] = useState(initialCover);
   const [coverTouched, setCoverTouched] = useState(Boolean(initialCover) && !initial?.id);
-  const [showMore, setShowMore] = useState(Boolean(initial?.id) || Boolean(initial?.discogsId));
+  // A scanned barcode lives under "Flere detaljer"; open it so the code is visible.
+  const [showMore, setShowMore] = useState(
+    Boolean(initial?.id) || Boolean(initial?.discogsId) || Boolean(initial?.barcode)
+  );
+  const [errors, setErrors] = useState({});
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const { busy: saving, error: saveError, run } = useSaveGuard({ holdAfterSuccess: true });
 
-  const set = (patch) => setRecord((r) => ({ ...r, ...patch }));
+  // Only a new record can be an accidental second copy (ADR-7, point 5).
+  const isNew = !records.some((r) => r.id === record.id);
+  const duplicate = isNew ? findDuplicateRecord(records, record) : null;
+
+  const set = (patch) => {
+    setRecord((r) => ({ ...r, ...patch }));
+    setConfirmDuplicate(false);
+    // Errors clear on the next edit; a value still wrong is caught again on save.
+    if (Object.keys(errors).length) setErrors({});
+  };
 
   const changeCover = (dataUrl) => {
     setCover(dataUrl);
@@ -72,17 +116,39 @@ export default function RecordForm({ initial, initialCover = null, onSave, onCan
 
   const submit = (e) => {
     e.preventDefault();
+    const found = validateRecord(record);
+    const fields = Object.keys(found);
+    if (fields.length) {
+      setErrors(found);
+      if (fields.some((f) => MORE_FIELDS.has(f))) setShowMore(true);
+      // The section may only just have opened; focus once it has rendered.
+      setTimeout(() => document.getElementById(fields[0])?.focus(), 0);
+      return;
+    }
+    if (duplicate && !confirmDuplicate) {
+      setConfirmDuplicate(true);
+      return;
+    }
     const next = createRecord({
       ...record,
       releaseYear: clampYear(record.releaseYear),
       originalYear: clampYear(record.originalYear),
       myRating: clampRating(record.myRating),
     });
-    onSave(next, coverTouched ? cover : undefined);
+    run(() => onSave(next, coverTouched ? cover : undefined));
   };
 
   return (
     <form onSubmit={submit} className="stack">
+      {duplicate && (
+        <DuplicateNotice
+          title={recordLabel(duplicate)}
+          status={RECORD_STATUS_LABEL[duplicate.status]}
+          where="i samlingen"
+          onOpen={onOpenExisting ? () => onOpenExisting(duplicate.id) : null}
+        />
+      )}
+
       <SegmentedToggle
         ariaLabel="Status"
         value={record.status}
@@ -125,7 +191,9 @@ export default function RecordForm({ initial, initialCover = null, onSave, onCan
             inputMode="numeric"
             value={record.releaseYear ?? ""}
             onChange={(e) => set({ releaseYear: numOrNull(e.target.value) })}
+            {...errorProps(errors, "releaseYear")}
           />
+          <FieldError errors={errors} field="releaseYear" />
         </div>
         <div className="field">
           <label htmlFor="originalYear">Originalår</label>
@@ -135,7 +203,9 @@ export default function RecordForm({ initial, initialCover = null, onSave, onCan
             inputMode="numeric"
             value={record.originalYear ?? ""}
             onChange={(e) => set({ originalYear: numOrNull(e.target.value) })}
+            {...errorProps(errors, "originalYear")}
           />
+          <FieldError errors={errors} field="originalYear" />
         </div>
       </div>
       <p className="hint" style={{ marginTop: -8 }}>
@@ -294,7 +364,9 @@ export default function RecordForm({ initial, initialCover = null, onSave, onCan
                 inputMode="numeric"
                 value={record.purchasePriceNOK ?? ""}
                 onChange={(e) => set({ purchasePriceNOK: numOrNull(e.target.value) })}
+                {...errorProps(errors, "purchasePriceNOK")}
               />
+              <FieldError errors={errors} field="purchasePriceNOK" />
             </div>
             <div className="field">
               <label htmlFor="purchaseDate">Kjøpsdato</label>
@@ -357,20 +429,21 @@ export default function RecordForm({ initial, initialCover = null, onSave, onCan
                 inputMode="numeric"
                 value={record.estimatedValueNOK ?? ""}
                 onChange={(e) => set({ estimatedValueNOK: numOrNull(e.target.value) })}
+                {...errorProps(errors, "estimatedValueNOK")}
               />
+              <FieldError errors={errors} field="estimatedValueNOK" />
             </div>
           </div>
         </div>
       )}
 
-      <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={onCancel}>
-          Avbryt
-        </button>
-        <button type="submit" className="btn btn-primary" style={{ flex: 2 }}>
-          Lagre
-        </button>
-      </div>
+      <FormFooter
+        saving={saving}
+        saveError={saveError}
+        hasErrors={Object.keys(errors).length > 0}
+        confirmDuplicate={confirmDuplicate}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

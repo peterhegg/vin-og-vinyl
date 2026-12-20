@@ -1,5 +1,6 @@
 import RatingInput from "../../shared/components/RatingInput.jsx";
 import Glyph from "../../shared/components/Glyph.jsx";
+import { WINE_STATUS } from "../wineSchema.js";
 
 /** Compact card for the wine list. */
 export default function WineCard({ wine, onOpen }) {
@@ -19,6 +20,9 @@ export default function WineCard({ wine, onOpen }) {
             {wine.name || "Uten navn"}
             {wine.vintage ? ` ${wine.vintage}` : ""}
           </span>
+          {wine.status === WINE_STATUS.WISH && (
+            <span className="tag" aria-label="På ønskelista">Ønske</span>
+          )}
           {wine.wantAgain && (
             <span className="want-again-mark" role="img" aria-label="Vil ha igjen">★</span>
           )}

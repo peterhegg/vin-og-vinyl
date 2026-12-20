@@ -3,6 +3,7 @@ import { openDB, reqToPromise, txDone, getStore, getStores, STORE } from "../sha
 import { makeThumbnail } from "../shared/image.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
+import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
 import {
   createRecord,
   musicYear,
@@ -94,8 +95,20 @@ export const SORT = {
 
 const norm = (s) => (s ?? "").toString().toLowerCase().trim();
 const cmp = (a, b) => norm(a).localeCompare(norm(b), "no");
-const hasAny = (list, term) => (list || []).some((v) => norm(v).includes(norm(term)));
+const hasAny = (list, term) => (list || []).some((v) => fold(v).includes(fold(term)));
 
+/** Everything the free-text search looks through, folded (K-08). */
+export function recordSearchText(r) {
+  return [
+    r.artist, r.title, r.label, r.catalogNumber, r.pressingNote, r.myNotes, r.country,
+    r.releaseYear, r.originalYear, r.storageLocation, r.barcode,
+    ...(r.genres || []), ...(r.styles || []), ...(r.formats || []),
+  ]
+    .map(fold)
+    .join(" ");
+}
+
+// Matching folds case and accents; sorting (cmp) keeps them for Norwegian order.
 export function filterAndSortRecords(records, filters = {}) {
   const {
     status,
@@ -114,8 +127,8 @@ export function filterAndSortRecords(records, filters = {}) {
 
   let out = records.filter((r) => {
     if (status && r.status !== status) return false;
-    if (artist && !norm(r.artist).includes(norm(artist))) return false;
-    if (label && !norm(r.label).includes(norm(label))) return false;
+    if (artist && !fold(r.artist).includes(fold(artist))) return false;
+    if (label && !fold(r.label).includes(fold(label))) return false;
     if (genre && !hasAny(r.genres, genre)) return false;
     if (style && !hasAny(r.styles, style)) return false;
     if (format && !hasAny(r.formats, format)) return false;
@@ -128,12 +141,7 @@ export function filterAndSortRecords(records, filters = {}) {
       if (rank == null || rank > minRank) return false;
     }
     if (search) {
-      const q = norm(search);
-      const hay = [
-        r.artist, r.title, r.label, r.catalogNumber, r.pressingNote, r.myNotes,
-        ...(r.genres || []), ...(r.styles || []), ...(r.formats || []),
-      ].map(norm).join(" ");
-      if (!hay.includes(q)) return false;
+      if (!matchesAllWords(recordSearchText(r), search)) return false;
     }
     return true;
   });
@@ -188,6 +196,7 @@ export function useRecordDB() {
       // An import writes behind the hook's back, so a reload cannot trust the cache.
       coverCache.current.clear();
       setRecords(await dbGetAllRecords());
+      setError(null);
     } catch (e) {
       setError(e);
     } finally {
