@@ -54,7 +54,7 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | **ferdig** og publisert (`f2a6176`); røyktestet live av hovedøkten |
 | I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | **ferdig** og publisert (`4ad1e27`); røyktestet live av hovedøkten |
 | J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | **ferdig** og publisert (`f8b017a`); røyktestet live av hovedøkten |
-| L | Strekkodekilde for vin (undersøkelse) | `local_091ff0f6-29b8-470b-b595-e0a4c5cc2431` | Sonnet / medium | ditt valg | **ferdig**; strekkodeoppslag krever tillatelse fra Vinmonopolet |
+| L | Strekkodekilde for vin (undersøkelse) | `local_091ff0f6-29b8-470b-b595-e0a4c5cc2431` | Sonnet / medium | ditt valg | **ferdig** og publisert (`ef4cf66`): skannet vin slås opp hos Vinmonopolet |
 
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
@@ -105,7 +105,6 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 ## Venter på deg
 
 - Discogs-token i appen: Mer → Discogs-søk.
-- **Vinoppslag på strekkode:** be Vinmonopolet om tillatelse (e-postutkast i `docs/analysis/L-vinoppslag.md`, ligger bare lokalt).
 - **Skanne en plate på telefonen** (vin leses). Leser den ikke: skjermbilde av «Diagnostikk».
 
 - Q1-02: flytte appen til egen adresse (deler i dag lagring med Språkappen og Meditering). Billigst før samlingen er lagt inn.
@@ -152,3 +151,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 06:13 — I ferdig og røyktestet live (database v2→v3, lagring, del/hent). J startet.
 - 2026-12-20 06:26 — J ferdig og røyktestet live (lagre, slette, tom liste). Vaktene slettet. Planen er avsluttet.
 - 2026-12-20 — Telefontest: skanneren leser. K: skannet kode huskes gjennom navnesøk (`972d93c`, publisert). L: fant ingen tillatt kilde med strekkoder for vin; venter på deg.
+- 2026-12-20 — L: du valgte å bygge oppslaget. Publisert (`ef4cf66`, Worker `674bbbbc`). Av-bryter: `BARCODE_LOOKUP` i `wrangler.toml`.

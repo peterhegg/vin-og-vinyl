@@ -30,4 +30,4 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 7. Automatisk synk (trinn 2): ditt ja og en Worker-deploy.
 8. Vite-oppgradering til 8.1.7 eller nyere (Q1-07): krever nedlasting.
 9. Slette den gamle Workeren `vinkjeller-proxy` (svarer fortsatt, har gammel kode uten sperre; appen bruker `vin-og-vinyl-proxy`). Krever ditt ja.
-10. Vinoppslag på strekkode: Vinmonopolet har ikke dette i det åpne API-et. Be dem om tillatelse før det bygges. Koden du skanner huskes på vinen du legger inn.
+10. Vinoppslag på strekkode er publisert med et uoffisielt oppslag hos Vinmonopolet (kan slutte å virke). Alle som henter app-tokenet fra den publiserte koden kan bruke ruten. Av: `BARCODE_LOOKUP = "off"` i `wrangler.toml`, så deploy.
