@@ -9,7 +9,7 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 - **Nytt design «B · Lys Etikett»:** lys og flat flate, Lora på navn, Material 3-mønstre. Ingen av de «KI-typiske» trekkene fra B-analysen er igjen (kontrollert i J).
 - **Statistikk** for vin og vinyl.
 - **Synk trinn 1:** «Send til annen enhet» (delingsmeny) og «Hent fra fil» → «Slå sammen». Den nyeste endringen vinner, og slettinger følger med. Før noe erstattes eller slettes, lastes en sikkerhetskopi ned. Tokenet er aldri med i fila.
-- **Tre runder sikkerhet og feil (Q1, Q2, J):** alle kritiske, høye og middels funn er rettet. I J er også de fire lave funnene fra Q2 rettet.
+- **Tre runder sikkerhet og feil (Q1, Q2, J):** ingen kritiske funn; høye og middels funn er rettet, med to unntak fra runde 1: Q1-02 (delt lagring) har fått advarsel, men krever at appen flyttes, og Q1-07 (Vite-oppgradering, berører bare utviklingsserveren) er ikke gjort. I J er også de fire lave funnene fra Q2 rettet.
 
 ## Ikke testet
 
@@ -28,3 +28,4 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 5. Selvhostede fonter (Lora og Google Sans Flex), så appen slipper å kontakte Google.
 6. Foto-gjenkjenning: Anthropic-konto, kreditt, `ANTHROPIC_API_KEY` som Worker-secret og ditt ja til deploy (se `docs/analysis/H-foto-synk.md`).
 7. Automatisk synk (trinn 2): ditt ja og en Worker-deploy.
+8. Vite-oppgradering til 8.1.7 eller nyere (Q1-07): krever nedlasting.
