@@ -7,6 +7,7 @@ import {
   WINE_TYPES,
   WINE_STATUS,
   WINE_STATUS_LABEL,
+  TASTE_FIELDS,
 } from "../wineSchema.js";
 import { wineTitle } from "../wineText.js";
 import { findDuplicateWine } from "../../shared/localMatch.js";
@@ -52,6 +53,7 @@ function validateWine(w) {
 const hasMoreDetails = (w) =>
   Boolean(
     w.subregion || w.grapes.length || w.supplier || w.foodPairing || w.barcode ||
+      TASTE_FIELDS.some(([key]) => w[key]) ||
       w.alcoholPct != null || w.volumeLitre != null || w.drinkFrom != null || w.drinkBy != null
   );
 
@@ -365,6 +367,17 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
               <label htmlFor="food">Passer til</label>
               <input id="food" value={wine.foodPairing} onChange={(e) => set({ foodPairing: e.target.value })} />
             </div>
+
+            {TASTE_FIELDS.map(([key, label]) => (
+              <div className="field" key={key}>
+                <label htmlFor={key}>{label}</label>
+                {key === "aroma" || key === "taste" ? (
+                  <textarea id={key} value={wine[key]} onChange={(e) => set({ [key]: e.target.value })} />
+                ) : (
+                  <input id={key} value={wine[key]} onChange={(e) => set({ [key]: e.target.value })} />
+                )}
+              </div>
+            ))}
 
             <div className="field">
               <label htmlFor="barcode">Strekkode</label>

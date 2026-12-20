@@ -115,12 +115,22 @@ test("adds what the product page knows", async () => {
         traits: [{ name: "Alkohol", formattedValue: "12,5%" }],
         ingredients: [{ name: "Pinot Noir" }],
         isGoodFor: [{ name: "Skalldyr" }, { name: "Fisk" }],
+        characteristics: [{ readableValue: "Fylde, 7 av 12" }, { readableValue: "Friskhet, 9 av 12" }],
+        storagePotential: { formattedValue: "Drikkeklar nå" },
       },
+      color: "Rosa",
+      smell: "Røde bær",
+      taste: "Saftig",
     },
   };
   const html = `<script type="application/json">${JSON.stringify(data)}</script>`;
   const res = await call("3760125869018", { upstream: reply(product), page: () => new Response(html) });
   const { producer, supplier, alcoholPct, grapes, foodPairing, vintage } = res.body.product;
+  const { color, aroma, taste, characteristics, storagePotential } = res.body.product;
+  assert.deepEqual(
+    [color, aroma, taste, characteristics, storagePotential],
+    ["Rosa", "Røde bær", "Saftig", "Fylde, 7 av 12 · Friskhet, 9 av 12", "Drikkeklar nå"]
+  );
   assert.deepEqual(
     { producer, supplier, alcoholPct, grapes, foodPairing, vintage },
     {

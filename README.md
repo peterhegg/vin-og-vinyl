@@ -87,7 +87,7 @@ Uten secreten svarer Discogs-rutene `503 discogs_not_configured`, mens vin-søke
 
 `GET /barcode?ean=` slår opp strekkoden hos vinmonopolet.no og svarer `{ found, product? }`.
 Endepunktet er **ikke** del av det åpne API-et, og API-vilkårene forbyr upubliserte API-er.
-Det er bare til privat bruk. Produsent, alkohol, druer, «passer til», leverandør og eventuell årgang leses fra den
+Det er bare til privat bruk. Produsent, alkohol, druer, «passer til», leverandør, smaksbeskrivelse og eventuell årgang leses fra den
 offentlige produktsiden. To kall per oppslag, uten nøkkel og cookies; treff
 mellomlagres 24 t, bom 1 t. Ved sperre (403/429/botsjekk) svarer Workeren
 `upstream_blocked` og appen går videre til Open Food Facts. Slå av med

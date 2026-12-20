@@ -485,7 +485,7 @@ async function handle(request, env, ctx, cors) {
   const cache = caches.default;
   const keyUrl = new URL(url.pathname + url.search, url.origin);
   // Bumped when the barcode answer gains fields, so older cached answers are not served.
-  if (isBarcode) keyUrl.searchParams.set("v", "2");
+  if (isBarcode) keyUrl.searchParams.set("v", "3");
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
   if (isDiscogs || isBarcode) {
     // A cache that fails is a cache miss, not a failed search.

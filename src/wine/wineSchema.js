@@ -17,6 +17,21 @@ export { safeExternalUrl, safeImageDataUrl };
 
 const YEAR = { min: 1800, max: 2200, integer: true };
 
+/**
+ * How the wine is, as free text: filled from Vinmonopolet after a scan where they
+ * say, and editable. Kept apart from the user's own note.
+ */
+export const TASTE_FIELDS = [
+  ["color", "Farge"],
+  ["aroma", "Lukt"],
+  ["taste", "Smak"],
+  ["characteristics", "Fylde og friskhet"],
+  ["sugar", "Sukker"],
+  ["acid", "Syre"],
+  ["method", "Metode"],
+  ["storagePotential", "Lagring"],
+];
+
 /** Bounded on both axes: an import file must not be able to define 10 000 grapes. */
 function grapeList(v) {
   if (!Array.isArray(v)) return [];
@@ -94,6 +109,7 @@ export function createWine(partial = {}) {
     region: safeText(partial.region, 100),
     subregion: safeText(partial.subregion, 100),
     grapes: grapeList(partial.grapes),
+    ...Object.fromEntries(TASTE_FIELDS.map(([key]) => [key, safeText(partial[key])])),
     vintage: safeNumber(partial.vintage, YEAR),
     type: safeText(partial.type, 60),
     alcoholPct: safeNumber(partial.alcoholPct, { min: 0, max: 100 }),

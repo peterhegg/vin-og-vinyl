@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { proxyJson } from "../shared/proxyClient.js";
 import { safeText, safeNumber } from "../shared/sanitize.js";
-import { WINE_TYPES } from "./wineSchema.js";
+import { WINE_TYPES, TASTE_FIELDS } from "./wineSchema.js";
 
 /**
  * Vinmonopolet's public "details-normal" endpoint only returns an index —
@@ -33,6 +33,10 @@ export function mapBarcodeProduct(p) {
   if (WINE_TYPES.includes(p.type)) out.type = p.type;
   for (const key of ["producer", "supplier", "foodPairing", "country", "region", "subregion"]) {
     const value = safeText(p[key], 100);
+    if (value) out[key] = value;
+  }
+  for (const [key] of TASTE_FIELDS) {
+    const value = safeText(p[key], 1000);
     if (value) out[key] = value;
   }
   const grapes = (Array.isArray(p.grapes) ? p.grapes : []).map((g) => safeText(g, 100)).filter(Boolean);

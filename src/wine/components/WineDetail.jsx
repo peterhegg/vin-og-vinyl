@@ -9,7 +9,7 @@ import RatingSheet from "../../shared/components/RatingSheet.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
 import TopBar from "../../shared/components/TopBar.jsx";
-import { WINE_STATUS, WINE_STATUS_LABEL } from "../wineSchema.js";
+import { WINE_STATUS, WINE_STATUS_LABEL, TASTE_FIELDS } from "../wineSchema.js";
 import { wineDot, wineTitle } from "../wineText.js";
 
 /** Full-page single-wine view. Rating, note and status are edited in sheets. */
@@ -89,6 +89,8 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
               ) : null,
             ],
             ["Druer", wine.grapes?.join(", ")],
+            ["Årgang", wine.vintage],
+            ...TASTE_FIELDS.map(([key, label]) => [label, wine[key]]),
             ["Underregion", wine.subregion],
             ["Alkohol", wine.alcoholPct != null ? `${formatNumber(wine.alcoholPct)} %` : null],
             ["Volum", wine.volumeLitre != null ? `${formatNumber(wine.volumeLitre)} l` : null],

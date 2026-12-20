@@ -24,8 +24,27 @@ export function parseProductPage(html) {
   const supplier = text(p.main_wholesaler?.name);
   if (supplier) out.supplier = supplier;
 
+  for (const [key, value] of [
+    ["color", p.color],
+    ["aroma", p.smell],
+    ["taste", p.taste],
+    ["method", p.method],
+    ["storagePotential", p.content?.storagePotential?.formattedValue],
+  ]) {
+    if (text(value, 1000)) out[key] = text(value, 1000);
+  }
+  // "Fylde, 7 av 12"
+  const characteristics = (Array.isArray(p.content?.characteristics) ? p.content.characteristics : [])
+    .map((c) => text(c?.readableValue, 100))
+    .filter(Boolean)
+    .join(" · ");
+  if (characteristics) out.characteristics = characteristics;
+
   const traits = Array.isArray(p.content?.traits) ? p.content.traits : [];
-  const alcohol = /^(\d{1,2}(?:[.,]\d+)?)\s*%/.exec(text(traits.find((t) => t?.name === "Alkohol")?.formattedValue));
+  const trait = (name) => text(traits.find((t) => t?.name === name)?.formattedValue, 100);
+  if (trait("Sukker")) out.sugar = trait("Sukker");
+  if (trait("Syre")) out.acid = trait("Syre");
+  const alcohol = /^(\d{1,2}(?:[.,]\d+)?)\s*%/.exec(trait("Alkohol"));
   if (alcohol) out.alcoholPct = Number(alcohol[1].replace(",", "."));
 
   const grapes = names(p.content?.ingredients);
