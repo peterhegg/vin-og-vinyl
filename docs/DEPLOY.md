@@ -11,9 +11,11 @@
 | Workeren `vin-og-vinyl-proxy` | ✅ deployet, har `CLIENT_TOKEN`, `DISCOGS_TOKEN` og `VINMONOPOLET_KEY` |
 | Vinsøk (Vinmonopolet) | ✅ virker live («barolo» → 25 treff) |
 | **Vinylsøk (Discogs)** | ⏳ **venter på ett steg: Discogs-token inn i appen** — se [8. Discogs-token i appen](#8-discogs-token-i-appen) |
+| Ratebegrensning i Workeren | ⏳ ligger i `wrangler.toml` (`[[ratelimits]]`), virker etter neste `wrangler deploy` — se [6](#6-rate-limiting) |
 
-Steg 1–7 under er gjort. Det som gjenstår er **steg 8**, og det gjøres på telefonen, ikke
-i terminalen.
+Steg 1–5 og 7 under er gjort. Det som gjenstår er **steg 6** (én `wrangler deploy`) og
+**steg 8**, som gjøres på telefonen, ikke i terminalen. Etter steg 8: ta Discogs-tokenet ut
+av Workeren (slutten av steg 2).
 
 Hvorfor vinylsøket trenger et token i appen: Discogs gir hver IP-adresse 60 søk i
 minuttet. Cloudflare-Workeren deler IP-adresse med mange andre Workers, og kvoten var brukt
@@ -30,7 +32,7 @@ Det er ikke alt-eller-ingenting. Hopper du over et steg, mister du bare det steg
 
 | Uten dette | Konsekvens |
 |---|---|
-| `DISCOGS_TOKEN` | Discogs-rutene svarer `503`. Vinyl kan fortsatt legges inn manuelt; vin-søk virker som før. |
+| `DISCOGS_TOKEN` | Discogs-søk via Workeren svarer `503`. Med Discogs-token i appen (steg 8) merkes det ikke: telefonen søker selv, og coverbildene (`/discogs/image`) trenger ikke tokenet. |
 | `VINMONOPOLET_KEY` | Vinsøk virker ikke. Vin kan legges inn manuelt; vinyl er upåvirket. |
 | Worker i det hele tatt | Begge søk faller ut. Alt annet — registrering, filtrering, sikkerhetskopi, offline — virker. |
 | Repo-secrets | **Bygget feiler med vilje.** Ingenting publiseres. |
@@ -65,6 +67,17 @@ Tokenet er personlig. Det skal **aldri** inn i dette repoet (alt i repoet ender 
 GitHub Pages, der hvem som helst kan lese det) eller i en `.env`. Det ligger i Workeren (steg 3) og,
 for at vinylsøket skal virke, i appen på telefonen (steg 8). Samme token kan brukes begge
 steder.
+
+**Ta det ut av Workeren når steg 8 virker.** App-tokenet som slipper inn i Workeren ligger
+i den offentlige bundelen, så alt Workeren har av nøkler kan i praksis brukes av andre,
+innenfor ratebegrensningen i steg 6. Telefonen søker selv med sitt eget token, så Workeren
+trenger ikke ditt Discogs-token lenger. Når vinylsøket er testet på telefonen:
+
+```bash
+wrangler secret delete DISCOGS_TOKEN
+```
+
+Coverbildene virker fortsatt etterpå; `/discogs/image` bruker ikke tokenet.
 
 ## 3. Legg hemmelighetene i Workeren
 
@@ -150,17 +163,35 @@ gh secret set VITE_APP_TOKEN
 bygging. Er den feil, blokkerer nettleseren alle proxy-kall — og eneste sporet er en
 CSP-melding i konsollen. Mangler den helt, feiler bygget med vilje i stedet.
 
-## 6. Rate limiting (valgfritt, men anbefalt)
+## 6. Rate limiting
 
-Uten dette hoppes rate-limiting over. Med det får hver IP 60 API-kall og 30 cover-kall i
-minuttet, og avviste innlogginger sin egen bøtte på 20:
+Ligger ferdig i `wrangler.toml` som tre `[[ratelimits]]`-bindinger (Cloudflares innebygde
+ratebegrensning, gratis). Ingenting å opprette, bare deploy:
 
 ```bash
-wrangler kv namespace create RATE_LIMIT_KV
+wrangler deploy
 ```
 
-Lim `id`-en inn i `wrangler.toml` og fjern kommentartegnene på `[[kv_namespaces]]`-blokka,
-så `wrangler deploy` på nytt.
+Hver IP får 30 kall i minuttet som bruker en nøkkel (søk, utgivelse, cover via Workerens
+Discogs-token), 30 coverbilder fra Discogs' bildeserver, og 10 avviste kall (feil app-token).
+Tallene står i `wrangler.toml`. Tellingen er omtrentlig og gjelder per Cloudflare-lokasjon,
+så den stopper misbruk, ikke ett kall for mye.
+
+Bruk **ikke** Workers KV til dette, slik en tidligere versjon av denne guiden sa. KV tåler
+én skriving i sekundet per nøkkel, og to raske søk fra samme telefon fikk den gamle
+KV-telleren til å kaste en feil.
+
+Sjekk etter deploy at bindingene kom med. `wrangler deploy` lister dem som
+`env.RL_API`, `env.RL_IMG` og `env.RL_AUTH`. Mangler en, eller feiler den, skriver
+Workeren `{"rateLimiter": "RL_…", "problem": "unbound" | "failed"}` i `wrangler tail` og
+slipper kallene gjennom.
+
+**Lokal utvikling:** `ALLOWED_ORIGINS` slipper bare inn `https://peterhegg.github.io`.
+Mot en lokal Worker:
+
+```bash
+wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173
+```
 
 ## 7. GitHub Pages og første kjøring
 
@@ -241,6 +272,8 @@ tokenet: **Innstillinger → Fjern Discogs-token**.
 | «Vinmonopolet-søk er ikke satt opp ennå» | `VINMONOPOLET_KEY` mangler på Workeren (steg 3) |
 | «Vinmonopolet godtar ikke nøkkelen …» | Nøkkelen er feil eller abonnementet er ikke aktivt. Hent *Primary key* på nytt (steg 3) |
 | «Appen er ikke riktig koblet til søketjenesten (app-nøkkelen stemmer ikke)» | `VITE_APP_TOKEN` ≠ `CLIENT_TOKEN` (steg 3 og 5) |
+| «… tar ikke imot flere søk akkurat nå» etter mange raske søk | Workerens egen grense (30 i minuttet per IP, steg 6). Vent et minutt |
+| Søk fra `npm run dev` blokkeres av CORS | Produksjonsworkeren slipper ikke inn `localhost`. Bruk `wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173` (steg 6) |
 
 Feilkodene Workeren svarer med er dokumentert i `README.md` under *Discogs-API*, og
 sikkerhetsvalgene bak dem i `BUG-REPORT.md`.

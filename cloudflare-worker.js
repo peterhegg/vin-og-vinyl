@@ -4,11 +4,19 @@
  *
  * Secrets (set with `wrangler secret put ...`):
  *   VINMONOPOLET_KEY   Ocp-Apim-Subscription-Key from developer.vinmonopolet.no
- *   DISCOGS_TOKEN      personal access token from discogs.com/settings/developers
- *   CLIENT_TOKEN       shared secret; must equal the client's VITE_APP_TOKEN
+ *   DISCOGS_TOKEN      optional: the owner's personal access token. The app talks to
+ *                      Discogs straight from the phone with its own token, so this one
+ *                      only serves phones without a token. Without it the Discogs API
+ *                      routes answer 503 and /discogs/image keeps working.
+ *   CLIENT_TOKEN       shared value; must equal the client's VITE_APP_TOKEN. It ships
+ *                      in the public bundle, so it is a quota gate, not authentication.
  *
  * Vars (wrangler.toml [vars]):
- *   ALLOWED_ORIGINS    comma-separated list of allowed browser origins
+ *   ALLOWED_ORIGINS    comma-separated list of allowed browser origins (production only)
+ *
+ * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH — per-IP budgets.
+ * They are the only thing that limits what a holder of the public CLIENT_TOKEN can
+ * spend of the upstream keys.
  *
  * Client calls, all with header  Authorization: Bearer <CLIENT_TOKEN>:
  *   GET /search?q=<term>            → Vinmonopolet name search
@@ -48,12 +56,16 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const API_TIMEOUT_MS = 8000;
 const IMAGE_TIMEOUT_MS = 12000;
 
-// Discogs allows 60 authenticated requests per minute in total, so for a personal app
-// the per-IP budget is effectively a global one. Images get a tighter budget of their own.
-// The `auth` bucket covers requests that never got past the token gate. Without it,
-// anyone who learns the Worker URL can burn the account's request quota for free,
-// because the token check returns before any budget is consulted.
-const RATE_LIMITS = { api: 60, img: 30, auth: 20 };
+// One Rate Limiting binding per budget; the numbers live in wrangler.toml. `api` covers
+// every route that spends an upstream key (cover lookups included), `img` the
+// token-free /discogs/image, and `auth` requests that never got past the token gate —
+// without that one, a flood of bad tokens would cost nothing.
+const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH" };
+
+// Vinmonopolet search: how many hits to ask for and pass on, and the shape a product id
+// must have to be forwarded (the app builds a vinmonopolet.no link from it).
+const VINMONOPOLET_MAX_RESULTS = 25;
+const PRODUCT_ID = /^[A-Za-z0-9_-]{1,20}$/;
 
 const CACHE_SECONDS = { search: 3600, release: 86400, cover: 2592000 };
 
@@ -98,17 +110,66 @@ function cleanQuery(raw) {
 
 // ---------------------------------------------------------------- rate limiting
 
+// One log line per binding and isolate, so `wrangler tail` shows a limiter that is
+// missing or failing without flooding the log.
+const warnedLimiters = new Set();
+
+function warnLimiter(binding, problem) {
+  if (warnedLimiters.has(binding)) return;
+  warnedLimiters.add(binding);
+  console.log(JSON.stringify({ rateLimiter: binding, problem }));
+}
+
 /**
- * Approximate per-IP budget. KV is eventually consistent and read-then-write races,
- * so this caps abuse rather than enforcing an exact number. No-op if KV is unbound.
+ * Per-IP budget through Cloudflare's Rate Limiting binding. Its counters are kept per
+ * Cloudflare location and are approximate by design: this caps abuse rather than
+ * enforcing an exact number.
+ *
+ * Not Workers KV, which an earlier version used: KV allows one write per second to a
+ * key (and 1 000 writes a day on the free plan), so two quick calls from one phone
+ * made `put` throw.
+ *
+ * A limiter that is missing or fails lets the request through — it must never be the
+ * thing that takes search down. Both cases are logged, so `wrangler tail` shows that
+ * the cap is off.
  */
 async function overRateLimit(env, ip, bucket) {
-  if (!env.RATE_LIMIT_KV) return false;
-  const key = `rl:${bucket}:${ip}`;
-  const count = parseInt((await env.RATE_LIMIT_KV.get(key)) || "0", 10);
-  if (count >= RATE_LIMITS[bucket]) return true;
-  await env.RATE_LIMIT_KV.put(key, String(count + 1), { expirationTtl: 60 });
-  return false;
+  const binding = RATE_LIMITERS[bucket];
+  const limiter = env[binding];
+  if (!limiter || typeof limiter.limit !== "function") {
+    warnLimiter(binding, "unbound");
+    return false;
+  }
+  try {
+    const { success } = await limiter.limit({ key: ip });
+    return success === false;
+  } catch {
+    warnLimiter(binding, "failed");
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------- Vinmonopolet
+
+/**
+ * Fixed projection of a Vinmonopolet search response, like the Discogs ones: the app
+ * reads only `basic.productId` and `basic.productShortName`, so nothing else is
+ * forwarded, and both are coerced to bounded strings here. An object where a name
+ * belongs would otherwise reach React and take the whole app down.
+ */
+function projectVinmonopolet(data) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : [];
+  const out = [];
+  for (const p of list) {
+    if (out.length >= VINMONOPOLET_MAX_RESULTS) break;
+    const rawId = p?.basic?.productId;
+    const rawName = p?.basic?.productShortName;
+    const id = typeof rawId === "number" && Number.isFinite(rawId) ? String(rawId) : rawId;
+    const productId = typeof id === "string" && PRODUCT_ID.test(id.trim()) ? id.trim() : null;
+    const productShortName = typeof rawName === "string" ? rawName.trim().slice(0, 200) : "";
+    if (productId || productShortName) out.push({ basic: { productId, productShortName } });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Discogs helpers
@@ -262,172 +323,190 @@ function matchRoute(pathname) {
   return null;
 }
 
+function allowedOrigins(env) {
+  return String(env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export default {
   async fetch(request, env, ctx) {
-    const allowed = (env.ALLOWED_ORIGINS || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const origin = request.headers.get("Origin") || "";
-    const cors = corsHeaders(origin, allowed);
-
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, cors);
-
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-
-    // The shared token is extractable from the client bundle, so this is a quota gate
-    // against direct calls — not real authentication.
-    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-    if (!env.CLIENT_TOKEN || token !== env.CLIENT_TOKEN) {
-      // Charged against its own budget so a flood of rejected calls still costs the
-      // caller its per-IP allowance rather than our request quota.
-      if (await overRateLimit(env, ip, "auth")) return json({ error: "rate_limited" }, 429, cors);
-      return json({ error: "unauthorized" }, 401, cors);
-    }
-
-    const url = new URL(request.url);
-    const route = matchRoute(url.pathname);
-    if (!route) return json({ error: "not_found" }, 404, cors);
-
-    const isDiscogs = route.name.startsWith("discogs_");
-    // The image route only touches the CDN, which needs no token.
-    if (isDiscogs && route.name !== "discogs_image" && !env.DISCOGS_TOKEN) {
-      return json({ error: "discogs_not_configured" }, 503, cors);
-    }
-    // Without this check the header went out as the string "undefined" and the
-    // missing secret surfaced as an opaque upstream 401.
-    if (route.name === "vinmonopolet_search" && !env.VINMONOPOLET_KEY) {
-      return json({ error: "vinmonopolet_not_configured" }, 503, cors);
-    }
-
-    const bucket = route.name === "discogs_cover" || route.name === "discogs_image" ? "img" : "api";
-    if (await overRateLimit(env, ip, bucket)) return json({ error: "rate_limited" }, 429, cors);
-
-    // The cache is consulted only after the token check above, so it can never hand
-    // data to an unauthorized caller. The key is the path and query alone.
-    const cache = caches.default;
-    const cacheKey = new Request(new URL(url.pathname + url.search, url.origin).toString(), { method: "GET" });
-    if (isDiscogs) {
-      const hit = await cache.match(cacheKey);
-      if (hit) {
-        const headers = new Headers(hit.headers);
-        for (const [k, v] of Object.entries(cors)) headers.set(k, v);
-        headers.set("X-Proxy-Cache", "hit");
-        return new Response(hit.body, { status: hit.status, headers });
-      }
-    }
-
-    const store = (response, seconds) => {
-      const copy = response.clone();
-      const headers = new Headers(copy.headers);
-      headers.set("Cache-Control", `public, max-age=${seconds}`);
-      ctx.waitUntil(cache.put(cacheKey, new Response(copy.body, { status: copy.status, headers })));
-      return response;
-    };
-
+    const cors = corsHeaders(request.headers.get("Origin") || "", allowedOrigins(env));
+    // Anything that throws outside the upstream calls below (the cache, a binding, a
+    // bug) still gets an answer with CORS headers. Without them the browser hides the
+    // response, and the app reports a network error while the Worker is up.
     try {
-      switch (route.name) {
-        // ---- Vinmonopolet (unchanged behaviour) ----
-        case "vinmonopolet_search": {
-          const q = cleanQuery(url.searchParams.get("q"));
-          if (!q) return json({ error: "missing_query" }, 400, cors);
-          // Confirmed against the real API: the free-text parameter is
-          // "productShortNameContains", and maxResults caps an otherwise unbounded
-          // full-catalog response.
-          const param = `productShortNameContains=${encodeURIComponent(q)}&maxResults=25`;
-          const res = await fetch(`${VINMONOPOLET_UPSTREAM}?${param}`, {
-            headers: { "Ocp-Apim-Subscription-Key": env.VINMONOPOLET_KEY, Accept: "application/json" },
-            signal: AbortSignal.timeout(API_TIMEOUT_MS),
-          });
-          if (!res.ok) {
-            await logUpstreamFailure("vinmonopolet", res);
-            // Mapped like Discogs: an upstream 401 must not look like our own
-            // token gate refusing the client.
-            return upstreamFailure(res, cors);
-          }
-          return json(await res.json(), 200, cors);
-        }
-
-        case "vinmonopolet_barcode":
-          // The products API has no EAN/barcode parameter. Sending one anyway
-          // either matched nothing or returned the first 25 products of the
-          // catalogue, unrelated to the bottle scanned. Say so honestly instead.
-          return json({ error: "barcode_unsupported" }, 501, cors);
-
-        // ---- Discogs ----
-        case "discogs_search":
-        case "discogs_barcode": {
-          let query;
-          if (route.name === "discogs_search") {
-            const q = cleanQuery(url.searchParams.get("q"));
-            if (!q) return json({ error: "missing_query" }, 400, cors);
-            query = `q=${encodeURIComponent(q)}`;
-          } else {
-            const ean = (url.searchParams.get("ean") || "").trim();
-            if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
-            query = `barcode=${encodeURIComponent(ean)}`;
-          }
-          // Vinyl only, so CD and cassette pressings of the same album don't crowd
-          // out the LP. A barcode identifies one pressing already, but a vinyl and a
-          // CD can share one, so the filter applies there too. If the filter leaves
-          // nothing (sparse or odd format data), retry once without it.
-          const base = `/database/search?${query}&type=release&per_page=25`;
-          let res = await discogsFetch(`${base}&format=Vinyl`, env);
-          if (!res.ok) {
-            await logUpstreamFailure("discogs_search", res);
-            return upstreamFailure(res, cors);
-          }
-          let data = await res.json();
-          if (!Array.isArray(data?.results) || data.results.length === 0) {
-            res = await discogsFetch(base, env);
-            if (!res.ok) {
-              await logUpstreamFailure("discogs_search_unfiltered", res);
-              return upstreamFailure(res, cors);
-            }
-            data = await res.json();
-          }
-          const results = (Array.isArray(data?.results) ? data.results : [])
-            .map(projectSearchHit)
-            .filter((r) => r.id);
-          return store(json({ results }, 200, cors), CACHE_SECONDS.search);
-        }
-
-        case "discogs_release": {
-          const res = await discogsFetch(`/releases/${route.param}`, env);
-          if (!res.ok) {
-            await logUpstreamFailure("discogs_release", res);
-            return upstreamFailure(res, cors);
-          }
-          const projected = projectRelease(await res.json());
-          if (!projected.id) return json({ error: "not_found" }, 404, cors);
-          return store(json(projected, 200, cors), CACHE_SECONDS.release);
-        }
-
-        case "discogs_cover": {
-          const res = await fetchCover(route.param, env, cors);
-          return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
-        }
-
-        case "discogs_image": {
-          // Used when the app talks to Discogs itself with the owner's token: it has
-          // the image URL from the release already, but Discogs' CDN gives a browser
-          // no CORS access. Only https URLs on Discogs' own image hosts pass, so this
-          // is not an open relay.
-          const target = safeImageUrl(url.searchParams.get("u"));
-          if (!target) return json({ error: "cover_host_rejected" }, 400, cors);
-          const res = await fetchImage(target, cors);
-          return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
-        }
-
-        default:
-          return json({ error: "not_found" }, 404, cors);
-      }
-    } catch (e) {
-      // Never echo an upstream body or an exception message: both can carry data we
-      // have not inspected. A timeout is the one case worth naming.
-      const timedOut = e?.name === "TimeoutError" || e?.name === "AbortError";
-      return json({ error: timedOut ? "upstream_timeout" : "upstream_unreachable" }, 502, cors);
+      return await handle(request, env, ctx, cors);
+    } catch {
+      return json({ error: "internal_error" }, 500, cors);
     }
   },
 };
+
+async function handle(request, env, ctx, cors) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, cors);
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+
+  // The shared token is extractable from the client bundle, so this is a quota gate
+  // against direct calls — not real authentication.
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!env.CLIENT_TOKEN || token !== env.CLIENT_TOKEN) {
+    // Charged against its own budget so a flood of rejected calls still costs the
+    // caller its per-IP allowance rather than our request quota.
+    if (await overRateLimit(env, ip, "auth")) return json({ error: "rate_limited" }, 429, cors);
+    return json({ error: "unauthorized" }, 401, cors);
+  }
+
+  const url = new URL(request.url);
+  const route = matchRoute(url.pathname);
+  if (!route) return json({ error: "not_found" }, 404, cors);
+
+  const isDiscogs = route.name.startsWith("discogs_");
+  // The image route only touches the CDN, which needs no token.
+  if (isDiscogs && route.name !== "discogs_image" && !env.DISCOGS_TOKEN) {
+    return json({ error: "discogs_not_configured" }, 503, cors);
+  }
+  // Without this check the header went out as the string "undefined" and the
+  // missing secret surfaced as an opaque upstream 401.
+  if (route.name === "vinmonopolet_search" && !env.VINMONOPOLET_KEY) {
+    return json({ error: "vinmonopolet_not_configured" }, 503, cors);
+  }
+
+  // /discogs/cover looks the release up on the API before it fetches the image, so it
+  // spends the Discogs token like a search and counts against `api`. Only the
+  // token-free CDN fetch is `img`.
+  const bucket = route.name === "discogs_image" ? "img" : "api";
+  if (await overRateLimit(env, ip, bucket)) return json({ error: "rate_limited" }, 429, cors);
+
+  // The cache is consulted only after the token check above, so it can never hand
+  // data to an unauthorized caller. The key is the path and query alone.
+  const cache = caches.default;
+  const cacheKey = new Request(new URL(url.pathname + url.search, url.origin).toString(), { method: "GET" });
+  if (isDiscogs) {
+    // A cache that fails is a cache miss, not a failed search.
+    const hit = await cache.match(cacheKey).catch(() => undefined);
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+      headers.set("X-Proxy-Cache", "hit");
+      return new Response(hit.body, { status: hit.status, headers });
+    }
+  }
+
+  const store = (response, seconds) => {
+    const copy = response.clone();
+    const headers = new Headers(copy.headers);
+    headers.set("Cache-Control", `public, max-age=${seconds}`);
+    ctx.waitUntil(
+      cache.put(cacheKey, new Response(copy.body, { status: copy.status, headers })).catch(() => {})
+    );
+    return response;
+  };
+
+  try {
+    switch (route.name) {
+      // ---- Vinmonopolet ----
+      case "vinmonopolet_search": {
+        const q = cleanQuery(url.searchParams.get("q"));
+        if (!q) return json({ error: "missing_query" }, 400, cors);
+        // Confirmed against the real API: the free-text parameter is
+        // "productShortNameContains", and maxResults caps an otherwise unbounded
+        // full-catalog response.
+        const param = `productShortNameContains=${encodeURIComponent(q)}&maxResults=${VINMONOPOLET_MAX_RESULTS}`;
+        const res = await fetch(`${VINMONOPOLET_UPSTREAM}?${param}`, {
+          headers: { "Ocp-Apim-Subscription-Key": env.VINMONOPOLET_KEY, Accept: "application/json" },
+          signal: AbortSignal.timeout(API_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+          await logUpstreamFailure("vinmonopolet", res);
+          // Mapped like Discogs: an upstream 401 must not look like our own
+          // token gate refusing the client.
+          return upstreamFailure(res, cors);
+        }
+        return json(projectVinmonopolet(await res.json()), 200, cors);
+      }
+
+      case "vinmonopolet_barcode":
+        // The products API has no EAN/barcode parameter. Sending one anyway
+        // either matched nothing or returned the first 25 products of the
+        // catalogue, unrelated to the bottle scanned. Say so honestly instead.
+        return json({ error: "barcode_unsupported" }, 501, cors);
+
+      // ---- Discogs ----
+      case "discogs_search":
+      case "discogs_barcode": {
+        let query;
+        if (route.name === "discogs_search") {
+          const q = cleanQuery(url.searchParams.get("q"));
+          if (!q) return json({ error: "missing_query" }, 400, cors);
+          query = `q=${encodeURIComponent(q)}`;
+        } else {
+          const ean = (url.searchParams.get("ean") || "").trim();
+          if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
+          query = `barcode=${encodeURIComponent(ean)}`;
+        }
+        // Vinyl only, so CD and cassette pressings of the same album don't crowd
+        // out the LP. A barcode identifies one pressing already, but a vinyl and a
+        // CD can share one, so the filter applies there too. If the filter leaves
+        // nothing (sparse or odd format data), retry once without it.
+        const base = `/database/search?${query}&type=release&per_page=25`;
+        let res = await discogsFetch(`${base}&format=Vinyl`, env);
+        if (!res.ok) {
+          await logUpstreamFailure("discogs_search", res);
+          return upstreamFailure(res, cors);
+        }
+        let data = await res.json();
+        if (!Array.isArray(data?.results) || data.results.length === 0) {
+          res = await discogsFetch(base, env);
+          if (!res.ok) {
+            await logUpstreamFailure("discogs_search_unfiltered", res);
+            return upstreamFailure(res, cors);
+          }
+          data = await res.json();
+        }
+        const results = (Array.isArray(data?.results) ? data.results : [])
+          .map(projectSearchHit)
+          .filter((r) => r.id);
+        return store(json({ results }, 200, cors), CACHE_SECONDS.search);
+      }
+
+      case "discogs_release": {
+        const res = await discogsFetch(`/releases/${route.param}`, env);
+        if (!res.ok) {
+          await logUpstreamFailure("discogs_release", res);
+          return upstreamFailure(res, cors);
+        }
+        const projected = projectRelease(await res.json());
+        if (!projected.id) return json({ error: "not_found" }, 404, cors);
+        return store(json(projected, 200, cors), CACHE_SECONDS.release);
+      }
+
+      case "discogs_cover": {
+        const res = await fetchCover(route.param, env, cors);
+        return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
+      }
+
+      case "discogs_image": {
+        // Used when the app talks to Discogs itself with the owner's token: it has
+        // the image URL from the release already, but Discogs' CDN gives a browser
+        // no CORS access. Only https URLs on Discogs' own image hosts pass, so this
+        // is not an open relay.
+        const target = safeImageUrl(url.searchParams.get("u"));
+        if (!target) return json({ error: "cover_host_rejected" }, 400, cors);
+        const res = await fetchImage(target, cors);
+        return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
+      }
+
+      default:
+        return json({ error: "not_found" }, 404, cors);
+    }
+  } catch (e) {
+    // Never echo an upstream body or an exception message: both can carry data we
+    // have not inspected. A timeout is the one case worth naming.
+    const timedOut = e?.name === "TimeoutError" || e?.name === "AbortError";
+    return json({ error: timedOut ? "upstream_timeout" : "upstream_unreachable" }, 502, cors);
+  }
+}
