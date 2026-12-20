@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 05:49
+**Hjerteslag (hovedøkten):** 2026-12-20 05:58
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -51,13 +51,13 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | H | Utredning foto/synk | `local_b67ad815-0aad-4d74-a61f-d3533ecd63b2` | Opus / high | — | **ferdig** (`e7b322d`) |
 | F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **ferdig** og publisert (`30a570e`); kontrollert live av hovedøkten |
 | G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | **ferdig** og publisert (`302d28e`); kontrollert live av hovedøkten |
-| Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | **kjører** fra 2026-12-20 05:49 |
-| I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | venter på «Kjør» |
+| Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | **ferdig** og publisert (`f2a6176`); røyktestet live av hovedøkten |
+| I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | **kjører** fra 2026-12-20 05:58 |
 | J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | venter på «Kjør» |
 
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
-**Neste steg (hovedøkten):** når Q2 er ferdig: sjekk commit, rent tre, grønn publisering, røyktest, send «Kjør» til I, deretter J. J tar også: «Kjeller og grafitt» i `README.md`/`docs/PLAN.md`. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
+**Neste steg (hovedøkten):** når I er ferdig: sjekk commit, rent tre, grønn publisering, røyktest (lagring, import, send/motta), send «Kjør» til J. J tar også: «Kjeller og grafitt» i `README.md`/`docs/PLAN.md` og 4 lave funn i `docs/analysis/Q2-kvalitet.md`. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
 
 ## Styring
 
@@ -143,3 +143,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 02:59 — F ferdig. Kontrollert live: nytt design, skanner-skjerm og lagring virker. Femtimerskvoten er 94 %, så G venter til 05:40. (Service worker lar seg ikke registrere i hovedøktens nettleserrute, heller ikke for andre apper: miljøet, ikke appen.)
 - 2026-12-20 05:44 — Kvoten nullstilt (0 %, uke 63 %). G startet.
 - 2026-12-20 05:49 — G ferdig og kontrollert live. Q2 startet.
+- 2026-12-20 05:58 — Q2 ferdig og røyktestet live (tilbake lukker ark, appen blir). I startet.
