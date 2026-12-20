@@ -3,6 +3,10 @@
 HTML-mockups av «Vin og vinyl» i tre retninger, bygget etter `docs/analysis/B-design.md` kap. 10–12.
 Åpne `index.html` (trenger nett for skriftene). Ingen app-kode er endret.
 
+**Valgt retning (20.12.2026): B · Lys «Etikett».** Økt F bygger etter denne.
+Tokens står i `themes.css` under `.mk[data-dir="b"]`, komponentene i `mockup.css`.
+A og C er ikke valgt. Om A skal bli kveldsmodus er ikke avgjort.
+
 | Retning | Kort | Skrift |
 |---|---|---|
 | B · Lys «Etikett» | Hvit bunn, serif på navn, én dempet aksent per samling | Lora + Google Sans Flex |
