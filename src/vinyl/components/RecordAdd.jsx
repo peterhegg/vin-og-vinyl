@@ -11,7 +11,7 @@ import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import { onBackPress } from "../../shared/useNav.js";
 import { filterVersions } from "../versionFilter.js";
 import PressingSheet from "./PressingSheet.jsx";
-import PhotoPicker from "./PhotoPicker.jsx";
+import PhotoPicker, { preparePhoto, photoData } from "./PhotoPicker.jsx";
 import { proxyConfigured, proxyJson, proxyPost } from "../../shared/proxyClient.js";
 import { readBarcode, readName, fieldsFromPhoto, photoErrorText } from "../photoFacts.js";
 
@@ -266,6 +266,20 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     return [];
   }, [records, lookup]);
 
+  // A photo taken in the scanner that had no barcode in it.
+  const identifyCover = async (file) => {
+    forgetPhoto();
+    setPhoto((p) => ({ ...p, busy: true, error: null }));
+    let data;
+    try {
+      data = photoData(await preparePhoto(file));
+    } catch {
+      setPhoto((p) => ({ ...p, busy: false, error: "Klarte ikke å åpne bildet." }));
+      return;
+    }
+    identify([data]);
+  };
+
   // "Do I have this?" straight from the photo, also when Discogs finds nothing.
   const seenOwned = useMemo(() => {
     if (!seen) return [];
@@ -320,6 +334,15 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       onManual={() => onManual(manualInitial())}
       onRemember={onRemember}
       onBack={onBack}
+      cover={
+        online && photo.available
+          ? {
+              label: "Ta bilde av plata",
+              hint: "Ingen strekkode? Ta bilde av omslaget. Bildet sendes da til Anthropic for gjenkjenning.",
+              onPhoto: identifyCover,
+            }
+          : null
+      }
     >
       <div className="pad stack-xs">
         <SegmentedToggle ariaLabel="Søk på" options={SEARCH_BY} value={by} onChange={changeBy} />
@@ -330,6 +353,12 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
           </p>
         )}
       </div>
+
+      {photo.busy && (
+        <p className="hint pad" role="status">
+          Leser bildet…
+        </p>
+      )}
 
       {online && photo.available && (
         <PhotoPicker key={round} compact={Boolean(seen)} busy={photo.busy} error={photo.error} onIdentify={identify} />

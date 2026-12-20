@@ -6,6 +6,10 @@ const MAX_PHOTOS = 3;
 const MAX_SIDE = 1568;
 const QUALITY = 0.85;
 
+/** A photo file as the data URL that is shown and sent. */
+export const preparePhoto = (file) => compressImage(file, MAX_SIDE, QUALITY, MAX_SIDE);
+export const photoData = (dataUrl) => dataUrl.slice(dataUrl.indexOf(",") + 1);
+
 /** One to three photos of a record, handed to `onIdentify` as base64 JPEG. */
 export default function PhotoPicker({ compact, busy, error, onIdentify }) {
   const [photos, setPhotos] = useState([]);
@@ -19,9 +23,7 @@ export default function PhotoPicker({ compact, busy, error, onIdentify }) {
     e.target.value = "";
     setFailed(false);
     try {
-      const added = await Promise.all(
-        files.slice(0, MAX_PHOTOS).map((file) => compressImage(file, MAX_SIDE, QUALITY, MAX_SIDE))
-      );
+      const added = await Promise.all(files.slice(0, MAX_PHOTOS).map(preparePhoto));
       setPhotos((p) => [...p, ...added].slice(0, MAX_PHOTOS));
     } catch {
       setFailed(true);
@@ -64,7 +66,7 @@ export default function PhotoPicker({ compact, busy, error, onIdentify }) {
             type="button"
             className="btn btn-primary btn-block"
             disabled={busy}
-            onClick={() => onIdentify(photos.map((src) => src.slice(src.indexOf(",") + 1)))}
+            onClick={() => onIdentify(photos.map(photoData))}
           >
             {busy ? "Leser bildene…" : "Finn plata"}
           </button>

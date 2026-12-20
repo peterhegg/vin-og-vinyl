@@ -37,6 +37,9 @@ const zoomSteps = (cap) =>
  * `onClose`. `closeOnBack` makes Android's back gesture do the same instead of
  * leaving the screen underneath. `modes` is an optional row shown above the
  * diagnostics link, used by the add screen for its mode switch.
+ *
+ * With `cover: { label, hint, onPhoto(file) }`, a photo with no barcode in it is
+ * not a dead end: the file is handed on to whoever can read it another way.
  */
 export default function BarcodeScanner({
   onDetected,
@@ -45,6 +48,7 @@ export default function BarcodeScanner({
   closeOnBack = false,
   title = "Skann strekkode",
   modes = null,
+  cover = null,
 }) {
   const [mode, setMode] = useState("camera"); // camera | manual
   const [message, setMessage] = useState(null); // photo result / hints
@@ -141,6 +145,12 @@ export default function BarcodeScanner({
     };
   }, []);
 
+  const handOn = (file) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    cover.onPhoto(file);
+  };
+
   const onPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -150,12 +160,17 @@ export default function BarcodeScanner({
     try {
       const hit = await scanner.decodeImage(file);
       if (hit) finish(hit, "photo");
+      else if (cover) handOn(file);
       else {
         setMessage(
           "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn. Du kan også skrive tallene."
         );
       }
     } catch (err) {
+      if (cover && err?.message === "no_decoder") {
+        handOn(file);
+        return;
+      }
       setMessage(
         err?.message === "no_decoder"
           ? "Strekkodeleseren startet ikke. Skriv tallene i stedet."
@@ -311,6 +326,7 @@ export default function BarcodeScanner({
       {showDiag && <Diagnostics diag={diag} controls={controls} zoom={zoom} torchOn={torchOn} status={status} />}
 
       <div className="scanner-actions">
+        {cover && <p className="t-small soft">{cover.hint}</p>}
         <div className="hstack">
           <button
             type="button"
@@ -319,7 +335,7 @@ export default function BarcodeScanner({
             onClick={() => photoRef.current?.click()}
           >
             <Icon name="camera" small />
-            Ta bilde
+            {cover ? cover.label : "Ta bilde"}
           </button>
           {camera && (
             <button type="button" className="btn btn-secondary" onClick={() => setMode("manual")}>

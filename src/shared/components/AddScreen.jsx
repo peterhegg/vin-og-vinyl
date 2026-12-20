@@ -12,6 +12,8 @@ import TopBar from "./TopBar.jsx";
  * fields (ADR-5): the collection supplies the lookups and renders the hits as
  * `children`.
  *
+ * `cover` lets a photo without a barcode be read another way (see BarcodeScanner).
+ *
  * `add` is the screen's history state ({ ean, mode, term }), read once when it
  * opens. `onRemember(patch)` writes back to it. A new scan replaces `ean` and
  * clears `term`; a name search keeps `ean`.
@@ -28,6 +30,7 @@ export default function AddScreen({
   onManual,
   onRemember,
   onBack,
+  cover,
   children,
 }) {
   // "entry": the camera opened by itself, nothing is underneath it yet.
@@ -67,6 +70,15 @@ export default function AddScreen({
     onSubmit(q);
   };
   const closeScanner = () => setScan(null);
+  // The answer shows in the search view; the mode used next time is not changed.
+  const scannerCover = cover && {
+    ...cover,
+    onPhoto: (file) => {
+      setScan(null);
+      onRemember({ mode: ADD_MODE.SEARCH });
+      cover.onPhoto(file);
+    },
+  };
 
   return (
     <div className="sub">
@@ -95,6 +107,7 @@ export default function AddScreen({
         <BarcodeScanner
           title={title}
           onDetected={detected}
+          cover={scannerCover}
           onClose={closeScanner}
           onCancel={scan === "entry" ? onBack : closeScanner}
           closeOnBack={scan === "manual"}
