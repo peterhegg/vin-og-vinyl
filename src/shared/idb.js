@@ -113,6 +113,28 @@ export function txDone(tx) {
   });
 }
 
+/**
+ * Queue writes on `store` and resolve only once its transaction has committed.
+ * A request's success is not enough: the transaction can still abort after it
+ * (Chrome reports QuotaExceededError at commit), and a save that resolved early
+ * would close the form and show the item while it was never stored (Q1-04).
+ */
+export function commitWrite(store, write) {
+  const done = txDone(store.transaction);
+  try {
+    write(store);
+  } catch (e) {
+    done.catch(() => {});
+    try {
+      store.transaction.abort();
+    } catch {
+      /* already finished */
+    }
+    throw e;
+  }
+  return done;
+}
+
 /** One store, one transaction. */
 export function getStore(db, name, mode = "readonly") {
   return db.transaction(name, mode).objectStore(name);

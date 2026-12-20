@@ -31,7 +31,11 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: "autoUpdate",
+        // A new version waits for the user's "Oppdater" (UpdatePrompt.jsx), so an
+        // open page never loses files it still needs (Q1-11). The app registers
+        // the service worker itself through virtual:pwa-register/react.
+        registerType: "prompt",
+        injectRegister: false,
         strategies: "injectManifest",
         srcDir: "src",
         filename: "sw.js",

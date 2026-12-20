@@ -18,6 +18,7 @@ export default function DiscogsTokenSettings() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [removed, setRemoved] = useState(false);
 
   useEffect(() => {
     const sync = () => setState(read());
@@ -55,12 +56,26 @@ export default function DiscogsTokenSettings() {
             Vinylsøket går rett fra denne telefonen til Discogs
             {state.user ? <> som <strong>{state.user}</strong></> : null}.
           </p>
-          <button type="button" className="btn btn-ghost" onClick={() => saveDiscogsToken(null)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              saveDiscogsToken(null);
+              setRemoved(true);
+            }}
+          >
             Fjern Discogs-token
           </button>
         </>
       ) : (
         <form className="stack" onSubmit={handleSave}>
+          {/* Q1-02: removing it here does not revoke it at Discogs. */}
+          {removed && (
+            <p className="hint" role="status" style={{ margin: 0 }}>
+              Tokenet er fjernet fra telefonen, men virker fortsatt hos Discogs. Skal du ikke bruke det
+              igjen, slett det også under discogs.com/settings/developers.
+            </p>
+          )}
           <p className="hint" style={{ margin: 0 }}>
             Vinylsøket deler kø med mange andre og blir ofte avvist. Med ditt eget token
             søker telefonen direkte. Lag et under{" "}

@@ -22,6 +22,13 @@ export default function StorageStatus() {
           {PERSISTENCE_TEXT[persistence]}
         </p>
       )}
+      {/* Q1-02: the app shares its origin with the owner's other apps on
+          peterhegg.github.io, and Chrome clears site data per origin. */}
+      <p className="hint" style={{ margin: 0 }}>
+        Samlingen ligger bare på denne telefonen. Ikke slett nettstedsdata for{" "}
+        <strong>peterhegg.github.io</strong> i Chrome: det sletter også samlingen, sammen med de
+        andre appene på den adressen.
+      </p>
       <p className="hint" style={{ margin: 0 }}>
         {lastExportAt
           ? `Sist sikkerhetskopiert ${formatDate(lastExportAt)}${changedSinceExport ? " — du har gjort endringer siden." : "."}`

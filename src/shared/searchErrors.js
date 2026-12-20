@@ -28,7 +28,7 @@ export function searchErrorKind(err) {
 export function searchErrorText(err, service) {
   const text = baseText(err, service);
   if (text && err?.hint === "add_discogs_token") {
-    return `${text} Tips: legg inn ditt eget Discogs-token under Innstillinger, så søker telefonen direkte og slipper køen.`;
+    return `${text} Tips: legg inn ditt eget Discogs-token under Innstillinger, så søker telefonen direkte mot Discogs.`;
   }
   return text;
 }

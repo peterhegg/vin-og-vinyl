@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { proxyJson, proxyBlob } from "../shared/proxyClient.js";
+import { searchErrorKind } from "../shared/searchErrors.js";
 import { compressImage, COVER_MAX_WIDTH } from "../shared/image.js";
 import {
   getDiscogsToken,
@@ -62,9 +63,17 @@ export function hitSummary(hit) {
     .join(" · ");
 }
 
-/** Errors on the Worker path that the user's own token would avoid get a hint. */
+/**
+ * Errors on the Worker path that the user's own token would avoid get a hint.
+ * That includes a Worker without its own Discogs token (503
+ * discogs_not_configured): the owner's token is meant to be taken out of the
+ * Worker once the phone has one (Q1-01), and a phone without it must say how
+ * to get search back.
+ */
 function withTokenHint(e) {
-  if (!getDiscogsToken() && (e.code === 429 || e.reason === "upstream_auth")) e.hint = "add_discogs_token";
+  const avoidable =
+    e.code === 429 || e.reason === "upstream_auth" || searchErrorKind(e) === "not_configured";
+  if (!getDiscogsToken() && avoidable) e.hint = "add_discogs_token";
   return e;
 }
 

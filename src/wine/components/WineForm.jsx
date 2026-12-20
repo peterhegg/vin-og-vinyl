@@ -17,6 +17,8 @@ import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import FieldError from "../../shared/components/FieldError.jsx";
 import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
 import FormFooter from "../../shared/components/FormFooter.jsx";
+import LeaveFormSheet from "../../shared/components/LeaveFormSheet.jsx";
+import { useLeaveGuard, sameFields } from "../../shared/useLeaveGuard.js";
 
 const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
 
@@ -41,9 +43,11 @@ function validateWine(w) {
  */
 export default function WineForm({ initial, wines = [], onSave, onCancel, onOpenExisting }) {
   const [wine, setWine] = useState(() => createWine(initial));
+  const [pristine] = useState(wine);
   const [errors, setErrors] = useState({});
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const { busy: saving, error: saveError, run } = useSaveGuard({ holdAfterSuccess: true });
+  const leave = useLeaveGuard(!sameFields(wine, pristine), onCancel);
 
   // Only a new wine can be an accidental second copy; editing one of two that
   // share a barcode should not nag on every save.
@@ -69,7 +73,15 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
       setConfirmDuplicate(true);
       return;
     }
-    run(() => onSave(createWine(withStatus(wine))));
+    run(async () => {
+      leave.release();
+      try {
+        await onSave(createWine(withStatus(wine)));
+      } catch (err) {
+        leave.hold();
+        throw err;
+      }
+    });
   };
 
   return (
@@ -321,8 +333,9 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
         saveError={saveError}
         hasErrors={Object.keys(errors).length > 0}
         confirmDuplicate={confirmDuplicate}
-        onCancel={onCancel}
+        onCancel={leave.cancel}
       />
+      {leave.asking && <LeaveFormSheet onKeepEditing={leave.keepEditing} onDiscard={leave.discard} />}
     </form>
   );
 }

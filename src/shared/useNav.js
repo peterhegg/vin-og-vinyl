@@ -43,6 +43,20 @@ function rememberCover(cover) {
   return token;
 }
 
+/**
+ * A form with unsaved changes registers a guard here (useLeaveGuard). On a back
+ * navigation — Android's edge gesture included — the guard returns true to
+ * keep the user on the form, and asks itself whether to throw the changes away
+ * (Q1-06). Module-level because there is one app and one form at a time.
+ */
+let leaveGuard = null;
+
+/** Set the guard, or clear it — `owner` makes sure only the setter clears it. */
+export function setLeaveGuard(guard, owner = guard) {
+  if (guard) leaveGuard = guard;
+  else if (leaveGuard === owner) leaveGuard = null;
+}
+
 export function useNav() {
   const [nav, setNav] = useState(() => ({ ...HOME, ...(window.history.state?.nav || {}) }));
   // Mirrors `nav`, but is also updated synchronously inside go() so a burst of
@@ -57,6 +71,12 @@ export function useNav() {
       window.history.replaceState({ nav: navRef.current }, "");
     }
     const onPop = (e) => {
+      if (leaveGuard?.()) {
+        // The browser has already stepped back: put the form's entry on top
+        // again, so the screen and the history still agree.
+        window.history.pushState({ nav: navRef.current }, "");
+        return;
+      }
       const next = e.state?.nav ? e.state.nav : HOME;
       navRef.current = next;
       setNav(next);

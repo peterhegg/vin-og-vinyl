@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createWine } from "./wineSchema.js";
-import { openDB, reqToPromise, getStore, STORE } from "../shared/idb.js";
+import { openDB, reqToPromise, commitWrite, getStore, STORE } from "../shared/idb.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
 import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
 
@@ -10,23 +10,25 @@ const tx = (db, mode) => getStore(db, STORE.WINES, mode);
 
 // ---- Low-level DB operations ----
 
+// Writes resolve on commit, not on request success (Q1-04): wines carry the
+// label photo inline, so they are the writes most likely to hit the quota.
 export async function dbAddWine(wine) {
   const db = await openDB();
   const record = createWine(wine); // ensure full shape
-  await reqToPromise(tx(db, "readwrite").put(record));
+  await commitWrite(tx(db, "readwrite"), (store) => store.put(record));
   return record;
 }
 
 export async function dbUpdateWine(wine) {
   const db = await openDB();
   const record = createWine(wine);
-  await reqToPromise(tx(db, "readwrite").put(record));
+  await commitWrite(tx(db, "readwrite"), (store) => store.put(record));
   return record;
 }
 
 export async function dbDeleteWine(id) {
   const db = await openDB();
-  await reqToPromise(tx(db, "readwrite").delete(id));
+  await commitWrite(tx(db, "readwrite"), (store) => store.delete(id));
 }
 
 export async function dbGetWine(id) {

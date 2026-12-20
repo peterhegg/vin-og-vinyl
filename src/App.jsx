@@ -1,7 +1,9 @@
 import { useEffect } from "react";
+import { useRegisterSW } from "virtual:pwa-register/react";
 import { useWineDB } from "./wine/useWineDB.js";
 import { requestPersistentStorage } from "./shared/backupStatus.js";
 import BackupReminder from "./shared/components/BackupReminder.jsx";
+import UpdatePrompt from "./shared/components/UpdatePrompt.jsx";
 import { useRecordDB } from "./vinyl/useRecordDB.js";
 import { useNav } from "./shared/useNav.js";
 import { useOnlineStatus } from "./shared/useOnlineStatus.js";
@@ -25,6 +27,11 @@ export default function App() {
   const recordDB = useRecordDB();
   const online = useOnlineStatus();
   const { nav, back, setCollection, setTab, openDetail, openForm } = useNav();
+  // Registers the service worker; a new version waits for the user (Q1-11).
+  const {
+    needRefresh: [needRefresh, setNeedRefresh],
+    updateServiceWorker,
+  } = useRegisterSW();
 
   // Installs that already hold data may never write again, so ask for persistent
   // storage as soon as there is something to protect, not only on the next save.
@@ -79,7 +86,12 @@ export default function App() {
       )}
 
       {nav.tab === "list" && !inSubview && (
-        <BackupReminder wines={wineDB.wines} records={recordDB.records} />
+        <>
+          {needRefresh && (
+            <UpdatePrompt onUpdate={() => updateServiceWorker(true)} onLater={() => setNeedRefresh(false)} />
+          )}
+          <BackupReminder wines={wineDB.wines} records={recordDB.records} />
+        </>
       )}
 
       <main>

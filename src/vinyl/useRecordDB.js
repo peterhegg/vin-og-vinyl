@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { openDB, reqToPromise, txDone, getStore, getStores, STORE } from "../shared/idb.js";
+import { openDB, reqToPromise, txDone, commitWrite, getStore, getStores, STORE } from "../shared/idb.js";
 import { makeThumbnail } from "../shared/image.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
@@ -44,7 +44,7 @@ export async function dbPutRecord(record, cover = UNCHANGED) {
   const { entry, coverOp, full } = await prepare(record, cover);
 
   if (coverOp === "skip") {
-    await reqToPromise(getStore(db, STORE.RECORDS, "readwrite").put(entry));
+    await commitWrite(getStore(db, STORE.RECORDS, "readwrite"), (store) => store.put(entry));
     return entry;
   }
 

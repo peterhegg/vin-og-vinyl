@@ -22,6 +22,8 @@ import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import FieldError from "../../shared/components/FieldError.jsx";
 import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
 import FormFooter from "../../shared/components/FormFooter.jsx";
+import LeaveFormSheet from "../../shared/components/LeaveFormSheet.jsx";
+import { useLeaveGuard, sameFields } from "../../shared/useLeaveGuard.js";
 
 const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
 
@@ -81,6 +83,7 @@ export default function RecordForm({
   onOpenExisting,
 }) {
   const [record, setRecord] = useState(() => createRecord(initial));
+  const [pristine] = useState(record);
   const [cover, setCover] = useState(initialCover);
   const [coverTouched, setCoverTouched] = useState(Boolean(initialCover) && !initial?.id);
   // A scanned barcode lives under "Flere detaljer"; open it so the code is visible.
@@ -90,6 +93,7 @@ export default function RecordForm({
   const [errors, setErrors] = useState({});
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const { busy: saving, error: saveError, run } = useSaveGuard({ holdAfterSuccess: true });
+  const leave = useLeaveGuard(!sameFields(record, pristine) || cover !== initialCover, onCancel);
 
   // Only a new record can be an accidental second copy (ADR-7, point 5).
   const isNew = !records.some((r) => r.id === record.id);
@@ -135,7 +139,15 @@ export default function RecordForm({
       originalYear: clampYear(record.originalYear),
       myRating: clampRating(record.myRating),
     });
-    run(() => onSave(next, coverTouched ? cover : undefined));
+    run(async () => {
+      leave.release();
+      try {
+        await onSave(next, coverTouched ? cover : undefined);
+      } catch (err) {
+        leave.hold();
+        throw err;
+      }
+    });
   };
 
   return (
@@ -442,8 +454,9 @@ export default function RecordForm({
         saveError={saveError}
         hasErrors={Object.keys(errors).length > 0}
         confirmDuplicate={confirmDuplicate}
-        onCancel={onCancel}
+        onCancel={leave.cancel}
       />
+      {leave.asking && <LeaveFormSheet onKeepEditing={leave.keepEditing} onDiscard={leave.discard} />}
     </form>
   );
 }

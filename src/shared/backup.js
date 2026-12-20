@@ -50,8 +50,8 @@ export class BackupError extends Error {
   }
 }
 
-export function backupFilename(date = new Date()) {
-  return `vin-og-vinyl-eksport-${date.toISOString().slice(0, 10)}.json`;
+export function backupFilename(date = new Date(), kind = "eksport") {
+  return `vin-og-vinyl-${kind}-${date.toISOString().slice(0, 10)}.json`;
 }
 
 // ---- Writing ----
@@ -196,15 +196,27 @@ export async function readBackupFile(file) {
   return parseBackup(await file.text());
 }
 
+const countIds = (entries, existing) => {
+  const ids = new Set(entries.map((e) => e.id));
+  let updated = 0;
+  for (const id of ids) if (existing.has(id)) updated++;
+  return { added: ids.size - updated, updated };
+};
+
 /**
- * Write both collections in a single transaction over wines, records and covers
- * (ADR-3), so a file that turns out to be corrupt halfway cannot leave the app in
- * a half-imported state. Merging is upsert on `id`.
+ * Work out what importing these lists would do, without writing anything, so
+ * the user can see it before saying yes (Q1-05). Merging is upsert on `id`:
+ * an entry the phone already has is replaced by the file's version.
  *
- * Everything async — normalising, and deriving a missing thumbnail on a canvas —
- * happens before the transaction opens, for the same auto-commit reason as above.
+ * Covers are never taken away by an import. A v2 file only carries
+ * `coverImageBase64` for records that had a cover when it was made, so an older
+ * file says nothing about a cover added since: the phone's own cover (and its
+ * thumbnail) is kept whenever the file has none.
+ *
+ * Everything async — normalising, reading what is stored, deriving a missing
+ * thumbnail on a canvas — happens here, before the write transaction opens.
  */
-export async function importBackup({ wines = [], records = [] } = {}) {
+export async function planImport({ wines = [], records = [] } = {}) {
   const wineEntries = [];
   for (const raw of wines) {
     const wine = normalizeWine(raw);
@@ -227,6 +239,44 @@ export async function importBackup({ wines = [], records = [] } = {}) {
     recordEntries.push({ entry, full });
   }
 
+  let wineIds = new Set();
+  let stored = new Map();
+  if (wineEntries.length || recordEntries.length) {
+    const db = await openDB();
+    const [keys, rows] = await Promise.all([
+      reqToPromise(getStore(db, STORE.WINES).getAllKeys()),
+      reqToPromise(getStore(db, STORE.RECORDS).getAll()),
+    ]);
+    wineIds = new Set(keys);
+    stored = new Map(rows.map((r) => [r.id, r]));
+  }
+
+  let coversKept = 0;
+  for (const item of recordEntries) {
+    const mine = stored.get(item.entry.id);
+    if (!item.full && mine?.coverThumbBase64) {
+      item.entry.coverThumbBase64 = mine.coverThumbBase64;
+      coversKept++;
+    }
+  }
+
+  return {
+    wineEntries,
+    recordEntries,
+    counts: {
+      wines: countIds(wineEntries, wineIds),
+      records: countIds(recordEntries.map((r) => r.entry), stored),
+      coversKept,
+    },
+  };
+}
+
+/**
+ * Write a plan from planImport in a single transaction over wines, records and
+ * covers (ADR-3), so a file that turns out to be corrupt halfway cannot leave
+ * the app in a half-imported state.
+ */
+export async function commitImport({ wineEntries = [], recordEntries = [] } = {}) {
   if (!wineEntries.length && !recordEntries.length) return { wines: 0, records: 0 };
 
   const db = await openDB();
@@ -243,10 +293,9 @@ export async function importBackup({ wines = [], records = [] } = {}) {
     for (const wine of wineEntries) stores[STORE.WINES].put(wine);
     for (const { entry, full } of recordEntries) {
       stores[STORE.RECORDS].put(entry);
-      // Overwriting a record replaces its cover too — otherwise an imported record
-      // without cover art would keep the full image of whatever it replaced.
+      // No cover in the file: the phone keeps its own, and planImport kept the
+      // matching thumbnail on the entry.
       if (full) stores[STORE.COVERS].put({ id: entry.id, full });
-      else stores[STORE.COVERS].delete(entry.id);
     }
   } catch (e) {
     try {
@@ -264,9 +313,13 @@ export async function importBackup({ wines = [], records = [] } = {}) {
   return { wines: wineEntries.length, records: recordEntries.length };
 }
 
-/** Read a picked file and write it, in one call. Throws BackupError on a bad file. */
-export async function importBackupFile(file) {
+/** Plan and write in one call, without a confirmation step. */
+export async function importBackup(lists) {
+  return commitImport(await planImport(lists));
+}
+
+/** Read a picked file and plan its import. Throws BackupError on a bad file. */
+export async function prepareImportFile(file) {
   const { version, wines, records } = await readBackupFile(file);
-  const counts = await importBackup({ wines, records });
-  return { ...counts, version };
+  return { version, ...(await planImport({ wines, records })) };
 }
