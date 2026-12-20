@@ -25,16 +25,19 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="app-shell" style={{ padding: "var(--sp-4)" }}>
-        <h1>Noe gikk galt</h1>
-        <p className="hint">
-          Appen klarte ikke å vise samlingen. Dataene dine ligger fortsatt lagret på
-          enheten. Prøv å laste inn på nytt — hjelper det ikke, gjenopprett fra en
-          sikkerhetskopi under Innstillinger.
-        </p>
-        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
-          Last inn på nytt
-        </button>
+      <div className="app">
+        <div className="empty" role="alert">
+          <h1 className="t-title">Noe gikk galt</h1>
+          <p className="soft">
+            Appen klarte ikke å vise samlingen. Dataene dine ligger fortsatt lagret på enheten.
+            Prøv å laste inn på nytt. Hjelper det ikke, gjenopprett fra en sikkerhetskopi under Mer.
+          </p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
+              Last inn på nytt
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

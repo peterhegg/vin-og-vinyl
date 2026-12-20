@@ -28,7 +28,7 @@ export function searchErrorKind(err) {
 export function searchErrorText(err, service) {
   const text = baseText(err, service);
   if (text && err?.hint === "add_discogs_token") {
-    return `${text} Tips: legg inn ditt eget Discogs-token under Innstillinger, så søker telefonen direkte mot Discogs.`;
+    return `${text} Tips: legg inn ditt eget Discogs-token under Mer, så søker telefonen direkte mot Discogs.`;
   }
   return text;
 }
@@ -38,19 +38,19 @@ function baseText(err, service) {
     case null:
       return null;
     case "not_configured":
-      return `${service}-søk er ikke satt opp ennå. Bruk «Legg til manuelt» i stedet.`;
+      return `${service}-søk er ikke tilgjengelig nå. Legg til manuelt i stedet.`;
     case "network":
       return "Fikk ikke kontakt med søketjenesten. Sjekk at du er på nett, og prøv igjen.";
     case "app_token":
-      return `Appen er ikke riktig koblet til søketjenesten (app-nøkkelen stemmer ikke). ${service}-søk virker ikke før det er rettet — legg til manuelt så lenge.`;
+      return `Appen er ikke riktig koblet til søketjenesten (app-nøkkelen stemmer ikke). ${service}-søk virker ikke før det er rettet. Legg til manuelt så lenge.`;
     case "upstream_auth":
-      return `${service} godtar ikke nøkkelen søketjenesten bruker. Søket virker ikke før nøkkelen er byttet — legg til manuelt så lenge.`;
+      return `${service} godtar ikke nøkkelen søketjenesten bruker. Søket virker ikke før nøkkelen er byttet. Legg til manuelt så lenge.`;
     case "rate_limited":
       return `${service} tar ikke imot flere søk akkurat nå. Vent et minutt og prøv igjen, eller legg til manuelt.`;
     case "own_token_invalid":
-      return `${service} godtar ikke tokenet som er lagt inn under Innstillinger. Lag et nytt token og legg det inn på nytt.`;
+      return `${service} godtar ikke tokenet som er lagt inn under Mer. Lag et nytt token og legg det inn på nytt.`;
     case "own_token_blocked":
-      return `${service} avviste søket. Er tokenet under Innstillinger fortsatt gyldig? Har du søkt mye, vent et minutt og prøv igjen.`;
+      return `${service} avviste søket. Er tokenet under Mer fortsatt gyldig? Har du søkt mye, vent et minutt og prøv igjen.`;
     case "barcode_unsupported":
       return `${service} har ikke strekkodesøk. Søk på navnet, eller legg til manuelt.`;
     case "timeout":

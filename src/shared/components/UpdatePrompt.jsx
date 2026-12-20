@@ -1,3 +1,5 @@
+import Icon from "./Icon.jsx";
+
 /**
  * "Ny versjon" line for the list screen (Q1-11).
  *
@@ -11,14 +13,17 @@
  */
 export default function UpdatePrompt({ onUpdate, onLater }) {
   return (
-    <div className="update-prompt" role="status">
-      <p>Ny versjon av appen er klar.</p>
-      <button type="button" className="btn btn-primary" onClick={onUpdate}>
-        Oppdater
-      </button>
-      <button type="button" className="btn btn-ghost" onClick={onLater}>
-        Senere
-      </button>
-    </div>
+    <section className="notice" role="status" aria-label="Ny versjon">
+      <Icon name="refresh" />
+      <p className="notice-body">Ny versjon av appen er klar.</p>
+      <div className="notice-actions">
+        <button type="button" className="btn-text" onClick={onUpdate}>
+          Oppdater
+        </button>
+        <button type="button" className="btn-text soft" onClick={onLater}>
+          Senere
+        </button>
+      </div>
+    </section>
   );
 }

@@ -4,14 +4,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 // change is a history.pushState, and the browser's back button (Android's
 // hardware key included) pops it via popstate. The stack the user walks back
 // through is detalj → skjema → fane → out of the app.
+//
+// `tab` is one of list | add | search | more. Vin and Vinyl in the bottom bar
+// are the list tab of each collection; "add" is a sub-view opened by the plus
+// button and carries `add: { ean, mode, term }` (a code to look up at once,
+// which mode to open in, or a search term to start from).
 
-const HOME = { collection: "wine", tab: "list", detailId: null, form: null };
+const HOME = { collection: "wine", tab: "list", detailId: null, form: null, add: null };
+const TABS = new Set(["list", "add", "search", "more"]);
+
+/** A history entry written by an older version may name a tab that is gone. */
+function restore(saved) {
+  const nav = { ...HOME, ...(saved || {}) };
+  if (nav.tab === "settings") nav.tab = "more";
+  if (!TABS.has(nav.tab)) nav.tab = "list";
+  return nav;
+}
 
 const sameNav = (a, b) =>
   a.collection === b.collection &&
   a.tab === b.tab &&
   a.detailId === b.detailId &&
-  a.form === b.form;
+  a.form === b.form &&
+  a.add === b.add;
 
 /**
  * A form can open with a full-resolution cover attached (a Discogs pick, or the
@@ -57,8 +72,36 @@ export function setLeaveGuard(guard, owner = guard) {
   else if (leaveGuard === owner) leaveGuard = null;
 }
 
+/**
+ * Open sheets and overlays register here: Android's back gesture then closes
+ * the topmost one instead of leaving the screen underneath it. Returns the
+ * function that unregisters the handler.
+ */
+const backHandlers = [];
+
+export function onBackPress(handler) {
+  backHandlers.push(handler);
+  return () => {
+    const i = backHandlers.lastIndexOf(handler);
+    if (i !== -1) backHandlers.splice(i, 1);
+  };
+}
+
+/**
+ * The app's own "go back" (after a save or a delete, or the back button in a
+ * top bar) must leave the screen even while a sheet on it is still closing.
+ * A time window rather than a flag: history.back() on the very first entry
+ * fires no popstate, and a flag would then swallow the user's next back press.
+ */
+let ownBackUntil = 0;
+const OWN_BACK_WINDOW_MS = 600;
+const LEAVE_ADD_FALLBACK_MS = 400;
+const markOwnBack = () => {
+  ownBackUntil = Date.now() + OWN_BACK_WINDOW_MS;
+};
+
 export function useNav() {
-  const [nav, setNav] = useState(() => ({ ...HOME, ...(window.history.state?.nav || {}) }));
+  const [nav, setNav] = useState(() => restore(window.history.state?.nav));
   // Mirrors `nav`, but is also updated synchronously inside go() so a burst of
   // calls in one tick composes correctly.
   const navRef = useRef(nav);
@@ -71,13 +114,17 @@ export function useNav() {
       window.history.replaceState({ nav: navRef.current }, "");
     }
     const onPop = (e) => {
-      if (leaveGuard?.()) {
-        // The browser has already stepped back: put the form's entry on top
+      const ownBack = Date.now() < ownBackUntil;
+      ownBackUntil = 0;
+      const closeTop = ownBack ? null : backHandlers[backHandlers.length - 1];
+      if (closeTop) closeTop();
+      if (closeTop || leaveGuard?.()) {
+        // The browser has already stepped back: put the screen's entry on top
         // again, so the screen and the history still agree.
         window.history.pushState({ nav: navRef.current }, "");
         return;
       }
-      const next = e.state?.nav ? e.state.nav : HOME;
+      const next = restore(e.state?.nav);
       navRef.current = next;
       setNav(next);
     };
@@ -100,14 +147,48 @@ export function useNav() {
     setNav(next);
   }, []);
 
-  const back = useCallback(() => window.history.back(), []);
+  const back = useCallback(() => {
+    markOwnBack();
+    window.history.back();
+  }, []);
+  // A new entry saved from the add screen: step past both the form and the add
+  // screen, back to where the plus button was pressed.
+  const leaveAdd = useCallback(() => {
+    markOwnBack();
+    window.history.go(-2);
+    // With fewer than two entries behind the form (the app was restored
+    // straight onto the add screen) go(-2) does nothing and fires no popstate:
+    // the form's entry then becomes the list.
+    setTimeout(() => {
+      if (!navRef.current.form) return;
+      const next = { ...navRef.current, tab: "list", detailId: null, form: null, add: null };
+      window.history.replaceState({ nav: next }, "");
+      navRef.current = next;
+      setNav(next);
+    }, LEAVE_ADD_FALLBACK_MS);
+  }, []);
 
   const setCollection = useCallback(
-    (collection) => go({ collection, detailId: null, form: null }),
+    (collection) => go({ collection, tab: "list", detailId: null, form: null, add: null }),
     [go]
   );
-  const setTab = useCallback((tab) => go({ tab, detailId: null, form: null }), [go]);
-  const openDetail = useCallback((detailId) => go({ detailId, form: null }), [go]);
+  const setTab = useCallback((tab) => go({ tab, detailId: null, form: null, add: null }), [go]);
+  const openAdd = useCallback(
+    (collection, { ean = null, mode = null, term = null } = {}) =>
+      go({ collection, tab: "add", detailId: null, form: null, add: { ean, mode, term } }),
+    [go]
+  );
+  // What the add screen has found so far, written into its own history entry:
+  // coming back from the form then shows the same hits instead of the camera.
+  const rememberAdd = useCallback(
+    (patch) => go({ add: { ...(navRef.current.add || {}), ...patch } }, { replace: true }),
+    [go]
+  );
+  // `collection` is given when the entry is opened from the shared search tab.
+  const openDetail = useCallback(
+    (detailId, collection) => go({ detailId, form: null, ...(collection ? { collection } : {}) }),
+    [go]
+  );
   const openForm = useCallback(
     (form) => {
       if (!form) return go({ form: null, detailId: null });
@@ -124,5 +205,15 @@ export function useNav() {
     return { ...nav, form: { ...nav.form, cover: formCovers.get(nav.form.coverToken) ?? null } };
   }, [nav]);
 
-  return { nav: navWithCover, back, setCollection, setTab, openDetail, openForm };
+  return {
+    nav: navWithCover,
+    back,
+    leaveAdd,
+    setCollection,
+    setTab,
+    openAdd,
+    rememberAdd,
+    openDetail,
+    openForm,
+  };
 }

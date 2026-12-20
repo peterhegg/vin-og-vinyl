@@ -1,42 +1,75 @@
 import { useMemo, useState } from "react";
 import { filterAndSortWines, SORT } from "./useWineDB.js";
-import { withStatus } from "./wineSchema.js";
-import Glyph from "../shared/components/Glyph.jsx";
-import ScreenTitle from "../shared/components/ScreenTitle.jsx";
-import CollectionLoadState from "../shared/components/CollectionLoadState.jsx";
-import WineSearch from "./components/WineSearch.jsx";
+import { WINE_STATUS, withStatus } from "./wineSchema.js";
+import { plural } from "../shared/format.js";
+import CollectionHeader from "../shared/components/CollectionHeader.jsx";
+import CollectionList from "../shared/components/CollectionList.jsx";
+import ListControls from "../shared/components/ListControls.jsx";
+import MissingEntry from "../shared/components/MissingEntry.jsx";
+import WineAdd from "./components/WineAdd.jsx";
 import WineForm from "./components/WineForm.jsx";
-import WineCard from "./components/WineCard.jsx";
+import WineRow from "./components/WineRow.jsx";
 import WineDetail from "./components/WineDetail.jsx";
-import WineFilterBar from "./components/WineFilterBar.jsx";
+import WineFilters, { appliedWineFilters, WINE_SORT_OPTIONS } from "./components/WineFilters.jsx";
 
-// Content for the wine collection. Navigation chrome (segment, bottom nav) lives
-// in App; this renders whichever screen `nav` points at.
-export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }) {
-  const { wines, loading, error, addWine, updateWine, deleteWine } = db;
-  const [filters, setFilters] = useState({ sort: SORT.NEWEST });
+export const WINE_FILTER_DEFAULTS = { sort: SORT.NEWEST };
+
+// Content for the wine collection. Navigation chrome (bottom nav) lives in App;
+// this renders whichever screen `nav` points at.
+export default function WineScreen({
+  nav,
+  db,
+  online,
+  filters,
+  onFilters,
+  notices,
+  onOpenDetail,
+  onOpenForm,
+  onOpenAdd,
+  onRememberAdd,
+  onLeaveAdd,
+  onScan,
+  onImport,
+  onBack,
+}) {
+  const { wines, loading, error, stats, addWine, updateWine, deleteWine } = db;
+
+  // The wine just deleted from its detail screen: nothing is shown in the
+  // moment between the delete and the step back.
+  const [deletedId, setDeletedId] = useState(null);
 
   const visible = useMemo(() => filterAndSortWines(wines, filters), [wines, filters]);
   const detailWine = wines.find((w) => w.id === nav.detailId) || null;
+  const set = (patch) => onFilters({ ...filters, ...patch });
 
   // Errors propagate to the form, which shows them and stays open (K-06).
   const save = async (wine) => {
     const next = withStatus(wine);
-    if (wine.id && wines.some((w) => w.id === wine.id)) await updateWine(next);
+    const existing = wine.id && wines.some((w) => w.id === wine.id);
+    if (existing) await updateWine(next);
     else await addWine(next);
-    onBack();
+    // A new wine from the add screen: back to where the plus button was pressed.
+    if (!existing && nav.tab === "add") onLeaveAdd();
+    else onBack();
   };
 
-  if (detailWine) {
+  if (nav.detailId) {
+    if (!detailWine) {
+      if (loading || deletedId === nav.detailId) return null;
+      return <MissingEntry text="Denne vinen finnes ikke lenger." onBack={onBack} />;
+    }
     return (
       <WineDetail
+        key={detailWine.id}
         wine={detailWine}
         onBack={onBack}
         onEdit={() => onOpenForm({ initial: detailWine })}
         onDelete={async (id) => {
           await deleteWine(id);
+          setDeletedId(id);
           onBack();
         }}
+        onRate={(myScore, myNotes) => updateWine({ ...detailWine, myScore, myNotes })}
         onToggleWantAgain={(wantAgain) => updateWine({ ...detailWine, wantAgain })}
         onSetStatus={(status) => updateWine(withStatus(detailWine, status))}
       />
@@ -45,64 +78,92 @@ export default function WineScreen({ nav, db, onOpenDetail, onOpenForm, onBack }
 
   if (nav.form) {
     return (
-      <div style={{ paddingTop: "var(--sp-3)" }}>
-        <ScreenTitle>{nav.form.initial?.id ? "Rediger vin" : "Ny vin"}</ScreenTitle>
-        <WineForm
-          initial={nav.form.initial}
-          wines={wines}
-          onSave={save}
-          onCancel={onBack}
-          onOpenExisting={onOpenDetail}
-        />
-      </div>
+      <WineForm
+        initial={nav.form.initial}
+        wines={wines}
+        onSave={save}
+        onCancel={onBack}
+        onOpenExisting={onOpenDetail}
+      />
     );
   }
 
   if (nav.tab === "add") {
     return (
-      <div style={{ paddingTop: "var(--sp-3)" }}>
-        <ScreenTitle>Legg til vin</ScreenTitle>
-        <WineSearch
-          wines={wines}
-          onSelect={(product) => onOpenForm({ initial: product })}
-          onManual={(initial) => onOpenForm({ initial })}
-          onOpenExisting={onOpenDetail}
-        />
-      </div>
+      <WineAdd
+        wines={wines}
+        add={nav.add}
+        online={online}
+        onSelect={(product) => onOpenForm({ initial: product })}
+        onManual={(initial) => onOpenForm({ initial })}
+        onOpenExisting={onOpenDetail}
+        onRemember={onRememberAdd}
+        onBack={onBack}
+      />
     );
   }
 
-  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
+  const applied = appliedWineFilters(filters, set);
+  const narrowed = Boolean(filters.search) || applied.length > 0 || filters.status === WINE_STATUS.WISH;
+  const count = (n) => plural(n, "vin", "viner");
+  const summary = narrowed
+    ? `${visible.length} av ${count(wines.length)}`
+    : [count(wines.length), stats.bottles > 0 ? plural(stats.bottles, "flaske", "flasker") : null]
+        .filter(Boolean)
+        .join(" · ");
+  const ready = !loading && !error && wines.length > 0;
 
   return (
-    <div className="stack">
-      <h1 className="sr-only">Vinsamling</h1>
-      <WineFilterBar filters={filters} onChange={setFilters} />
-      {visible.length === 0 ? (
-        <div className="empty-state">
-          <Glyph name="wine" className="glyph-icon" />
-          {wines.length > 0 ? (
-            <>
-              <p>Ingen viner passer filtrene du har satt.</p>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setFilters({ sort: SORT.NEWEST })}
-              >
-                Nullstill filtre
-              </button>
-            </>
-          ) : (
-            <p>Kjelleren er tom. Gå til «Legg til» for å registrere den første vinen.</p>
-          )}
-        </div>
-      ) : (
-        <div className="stack-sm" style={{ gap: 10 }}>
-          {visible.map((w) => (
-            <WineCard key={w.id} wine={w} onOpen={(wine) => onOpenDetail(wine.id)} />
-          ))}
-        </div>
+    <div className="screen">
+      <CollectionHeader
+        title="Vin"
+        searchLabel="Søk i vinene"
+        search={filters.search}
+        onSearch={(search) => set({ search: search || undefined })}
+        onScan={onScan}
+        showActions={ready}
+      />
+      {ready && (
+        <ListControls
+          applied={applied}
+          filterCount={applied.length}
+          onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, sort: filters.sort, search: filters.search })}
+          sort={filters.sort}
+          sortOptions={WINE_SORT_OPTIONS}
+          onSort={(sort) => set({ sort })}
+          wish={{
+            on: filters.status === WINE_STATUS.WISH,
+            toggle: () => set({ status: filters.status === WINE_STATUS.WISH ? undefined : WINE_STATUS.WISH }),
+          }}
+          filterFields={<WineFilters filters={filters} set={set} />}
+          resultLabel={`Vis ${count(visible.length)}`}
+        />
       )}
+      <CollectionList
+        loading={loading}
+        error={error}
+        total={wines.length}
+        shown={visible.length}
+        notices={notices}
+        onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, sort: filters.sort })}
+        onAdd={onOpenAdd}
+        onImport={onImport}
+        text={{
+          summary,
+          noMatch: "Ingen viner passer søket og filtrene du har satt.",
+          emptyTitle: "Ingen viner ennå",
+          emptyBody: "Skann strekkoden på en flaske, søk hos Vinmonopolet eller legg inn vinen selv.",
+          addLabel: "Legg til vin",
+        }}
+      >
+        <ul className="list">
+          {visible.map((w) => (
+            <li key={w.id}>
+              <WineRow wine={w} onOpen={(wine) => onOpenDetail(wine.id)} />
+            </li>
+          ))}
+        </ul>
+      </CollectionList>
     </div>
   );
 }

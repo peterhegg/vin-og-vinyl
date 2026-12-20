@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { compressImage } from "../image.js";
+import Icon from "./Icon.jsx";
 
 /**
  * Camera / gallery image picker. Knows no domain fields (ADR-5): `label` names
@@ -33,35 +34,31 @@ export default function PhotoCapture({ label = "Bilde", value, onChange, maxWidt
   };
 
   return (
-    <div className="field">
-      <label>{label}</label>
-      {value && (
-        <img
-          src={value}
-          alt={label}
-          style={{ width: "100%", maxWidth: 240, borderRadius: "var(--radius-sm)", border: "1px solid var(--line)" }}
-        />
-      )}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="btn btn-ghost" onClick={() => cameraRef.current?.click()} disabled={busy}>
-          <span aria-hidden="true">📷</span> {busy ? "Behandler …" : "Ta bilde"}
+    <section className="form-sec" aria-label={label}>
+      <h2 className="t-name">{label}</h2>
+      {value && <img className="photo" src={value} alt={label} />}
+      <div className="btn-wrap">
+        <button type="button" className="btn btn-secondary" onClick={() => cameraRef.current?.click()} disabled={busy}>
+          <Icon name="camera" small />
+          {busy ? "Behandler …" : "Ta bilde"}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => galleryRef.current?.click()} disabled={busy}>
-          <span aria-hidden="true">🖼️</span> Velg fra galleri
+        <button type="button" className="btn btn-secondary" onClick={() => galleryRef.current?.click()} disabled={busy}>
+          <Icon name="image" small />
+          Velg fra galleri
         </button>
         {value && (
-          <button type="button" className="btn btn-danger" onClick={() => onChange(null)}>
+          <button type="button" className="btn-text is-danger" onClick={() => onChange(null)}>
             Fjern bilde
           </button>
         )}
       </div>
       {failed && (
-        <p className="error-text" role="alert" style={{ margin: 0 }}>
+        <p className="error-text" role="alert">
           Klarte ikke å lese bildet. Prøv et annet, eller ta et nytt.
         </p>
       )}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={handleFile} />
       <input ref={galleryRef} type="file" accept="image/*" hidden onChange={handleFile} />
-    </div>
+    </section>
   );
 }

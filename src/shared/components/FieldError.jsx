@@ -2,7 +2,7 @@
 export default function FieldError({ errors, field }) {
   if (!errors[field]) return null;
   return (
-    <p id={`${field}-error`} className="error-text" style={{ margin: 0 }}>
+    <p id={`${field}-error`} className="error-text">
       {errors[field]}
     </p>
   );

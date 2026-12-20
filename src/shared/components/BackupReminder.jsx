@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { exportBackup } from "../backup.js";
+import Icon from "./Icon.jsx";
 import {
   useBackupStatus,
   shouldRemindBackup,
@@ -38,18 +39,21 @@ export default function BackupReminder({ wines, records }) {
   };
 
   return (
-    <section className="backup-reminder" aria-label="Sikkerhetskopi">
-      <p>{text}</p>
-      {failed && (
-        <p className="error-text" role="alert">
-          Kunne ikke lage sikkerhetskopien. Prøv igjen, eller gå til Innstillinger.
-        </p>
-      )}
-      <div className="row">
-        <button type="button" className="btn btn-primary" style={{ flex: 2 }} onClick={backup} disabled={busy}>
+    <section className="notice" aria-label="Sikkerhetskopi">
+      <Icon name="phone" />
+      <div className="notice-body">
+        <p>{text}</p>
+        {failed && (
+          <p className="error-text" role="alert">
+            Kunne ikke lage sikkerhetskopien. Prøv igjen, eller gå til Mer.
+          </p>
+        )}
+      </div>
+      <div className="notice-actions">
+        <button type="button" className="btn-text" onClick={backup} disabled={busy}>
           {busy ? "Lager sikkerhetskopi …" : "Last ned sikkerhetskopi"}
         </button>
-        <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => snoozeBackupReminder()} disabled={busy}>
+        <button type="button" className="btn-text soft" onClick={() => snoozeBackupReminder()} disabled={busy}>
           Senere
         </button>
       </div>

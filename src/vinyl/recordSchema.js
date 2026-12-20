@@ -21,7 +21,7 @@ export const RECORD_STATUS = {
 };
 
 export const RECORD_STATUS_LABEL = {
-  [RECORD_STATUS.OWNED]: "Eier",
+  [RECORD_STATUS.OWNED]: "I samlingen",
   [RECORD_STATUS.WISH]: "Ønskeliste",
 };
 

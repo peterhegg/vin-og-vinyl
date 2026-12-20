@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { useFocusOnMount } from "../../shared/useFocusOnMount.js";
 import { useSaveGuard } from "../../shared/useSaveGuard.js";
-import RatingInput from "../../shared/components/RatingInput.jsx";
+import { formatDate, formatKr } from "../../shared/format.js";
+import DetailActions from "../../shared/components/DetailActions.jsx";
+import ExternalLink from "../../shared/components/ExternalLink.jsx";
+import Facts from "../../shared/components/Facts.jsx";
+import RatingSheet from "../../shared/components/RatingSheet.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
+import Sheet from "../../shared/components/Sheet.jsx";
+import TopBar from "../../shared/components/TopBar.jsx";
 import {
   RECORD_STATUS,
   RECORD_STATUS_LABEL,
@@ -11,133 +17,158 @@ import {
   recordLabel,
 } from "../recordSchema.js";
 
-const Row = ({ label, value }) =>
-  value ? (
-    <div className="detail-row">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  ) : null;
-
-const dateOnly = (iso) => (iso ? String(iso).slice(0, 10) : null);
-
-/** Full-page single-record view. `cover` is the full-resolution image (ADR-4), fetched by the screen. */
-export default function RecordDetail({ record, cover, onEdit, onDelete, onBack, onSetStatus }) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
+/**
+ * Full-page single-record view. `cover` is the full-resolution image (ADR-4),
+ * fetched by the screen. Rating, note and status are edited in sheets.
+ */
+export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, onBack, onSetStatus }) {
+  const [sheet, setSheet] = useState(null); // "rating" | "notes" | "status" | null
   const headingRef = useFocusOnMount();
   // Writes here can fail (storage full, DB blocked); say so (K-06).
   const { busy, error, run } = useSaveGuard();
-  const year = musicYear(record);
   const hero = cover || record.coverThumbBase64;
+  const release = [musicYear(record), record.label, record.catalogNumber, record.country]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="stack" style={{ paddingTop: "var(--sp-3)" }}>
-      <button type="button" className="btn-link" onClick={onBack} style={{ alignSelf: "flex-start", paddingLeft: 0 }}>
-        <span aria-hidden="true">←</span> Tilbake
-      </button>
-
-      {hero && <img className="detail-hero" src={hero} alt={`Omslag — ${recordLabel(record)}`} />}
-
-      <div>
-        <h2
-          className="item-name"
-          ref={headingRef}
-          tabIndex={-1}
-          style={{ fontSize: "var(--fs-title)", outline: "none" }}
-        >
-          {record.artist || "Ukjent artist"}
-        </h2>
-        <p className="item-name" style={{ margin: "2px 0 0", color: "var(--text)" }}>{record.title}</p>
-        <p className="hint" style={{ margin: "4px 0 0" }}>
-          {[year, record.label, record.catalogNumber, record.country].filter(Boolean).join(" · ")}
-        </p>
-      </div>
-
-      {record.myRating != null && <RatingInput glyph="disc" value={record.myRating} readOnly size={22} />}
-
-      <SegmentedToggle
-        ariaLabel="Status"
-        value={record.status}
-        onChange={(status) =>
-          status !== record.status && run(() => onSetStatus(status), "Klarte ikke å endre status. Prøv igjen.")
-        }
-        options={[
-          { value: RECORD_STATUS.OWNED, label: RECORD_STATUS_LABEL[RECORD_STATUS.OWNED] },
-          { value: RECORD_STATUS.WISH, label: RECORD_STATUS_LABEL[RECORD_STATUS.WISH] },
-        ]}
-      />
-
-      {error && (
-        <p className="error-text" role="alert" style={{ margin: 0 }}>
-          {error}
-        </p>
-      )}
-
-      {record.myNotes && <div className="note-block">{record.myNotes}</div>}
-      {record.pressingNote && <p className="hint" style={{ margin: 0 }}>{record.pressingNote}</p>}
-
-      <dl className="detail-table" style={{ margin: 0 }}>
-        <Row label="Format" value={(record.formats || []).join(", ")} />
-        <Row label="Utgivelsesår" value={record.releaseYear} />
-        <Row
-          label="Originalår"
-          value={record.originalYear && record.originalYear !== record.releaseYear ? record.originalYear : null}
-        />
-        <Row label="Sjanger" value={(record.genres || []).join(", ")} />
-        <Row label="Stil" value={(record.styles || []).join(", ")} />
-        <Row label="Plate" value={record.mediaCondition ? GOLDMINE_LABEL[record.mediaCondition] : null} />
-        <Row label="Omslag" value={record.sleeveCondition ? GOLDMINE_LABEL[record.sleeveCondition] : null} />
-        <Row label="Tilstandsnotat" value={record.conditionNotes} />
-        <Row label="Strekkode" value={record.barcode} />
-        <Row label="Kjøpt for" value={record.purchasePriceNOK != null ? `${record.purchasePriceNOK} kr` : null} />
-        <Row label="Kjøpsdato" value={dateOnly(record.purchaseDate)} />
-        <Row label="Kjøpssted" value={record.purchasePlace} />
-        <Row label="Anskaffet" value={dateOnly(record.acquiredAt)} />
-        <Row label="Hylleplass" value={record.storageLocation} />
-        <Row label="Avspillinger" value={record.plays > 0 ? record.plays : null} />
-        <Row label="Antatt verdi" value={record.estimatedValueNOK != null ? `${record.estimatedValueNOK} kr` : null} />
-        <Row label="Lagt til" value={dateOnly(record.addedAt)} />
-        {record.discogsUrl && (
-          <div className="detail-row">
-            <dt />
-            <dd>
-              <a href={record.discogsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
-                Se utgivelsen på Discogs <span aria-hidden="true">→</span>
-              </a>
-            </dd>
+    <div className="sub">
+      <TopBar onNav={onBack} />
+      <div className="sub-body">
+        {hero && (
+          <div className="hero hero-rec">
+            <img src={hero} alt={`Omslag: ${recordLabel(record)}`} />
           </div>
         )}
-      </dl>
 
-      {confirmDelete && (
-        <p className="error-text" role="alert" style={{ margin: 0 }}>
-          Sletter «{recordLabel(record)}» for godt. Dette kan ikke angres.
-        </p>
-      )}
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => onEdit(record)}>
-          Rediger
-        </button>
-        {!confirmDelete ? (
-          <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-            Slett
+        <div className="ident">
+          <h1 className="t-title" ref={headingRef} tabIndex={-1}>
+            {record.title || "Uten tittel"}
+          </h1>
+          <p>{record.artist || "Ukjent artist"}</p>
+          {release && <p className="t-meta soft">{release}</p>}
+        </div>
+
+        <div className="stats">
+          <button type="button" className="stat" aria-haspopup="dialog" onClick={() => setSheet("rating")}>
+            <span className="t-small soft">Vurdering</span>
+            <span className="stat-value t-num">{record.myRating ?? "–"}</span>
+            <span className="t-small stat-link">{record.myRating != null ? "Endre" : "Sett vurdering"}</span>
           </button>
-        ) : (
-          <>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
-              Behold plata
+          <div className="stat">
+            <span className="t-small soft">Tilstand</span>
+            <span className="stat-value t-num">{record.mediaCondition ?? "–"}</span>
+            <span className="t-small soft">
+              {record.sleeveCondition ? `Omslag ${record.sleeveCondition}` : "Plate"}
+            </span>
+          </div>
+          <button type="button" className="stat" aria-haspopup="dialog" onClick={() => setSheet("status")}>
+            <span className="t-small soft">Status</span>
+            <span className="stat-value stat-text">{RECORD_STATUS_LABEL[record.status]}</span>
+            <span className="t-small stat-link">Endre</span>
+          </button>
+        </div>
+
+        <section className="sec" aria-labelledby="notes-title">
+          <div className="sec-head">
+            <h2 id="notes-title" className="t-name">
+              Notat
+            </h2>
+            <button type="button" className="btn-text" aria-haspopup="dialog" onClick={() => setSheet("notes")}>
+              {record.myNotes ? "Rediger" : "Skriv notat"}
             </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={busy}
-              onClick={() => run(() => onDelete(record.id), "Klarte ikke å slette plata. Prøv igjen.")}
-            >
-              Slett for godt
-            </button>
-          </>
+          </div>
+          {record.myNotes ? <p className="pre-wrap">{record.myNotes}</p> : <p className="soft">Ingen notat ennå.</p>}
+        </section>
+
+        {record.pressingNote && (
+          <section className="sec" aria-labelledby="pressing-title">
+            <div className="sec-head">
+              <h2 id="pressing-title" className="t-name">
+                Om pressingen
+              </h2>
+            </div>
+            <p className="pre-wrap">{record.pressingNote}</p>
+          </section>
+        )}
+
+        <Facts
+          rows={[
+            ["Format", (record.formats || []).join(", ")],
+            ["Utgivelsesår", record.releaseYear],
+            [
+              "Originalår",
+              record.originalYear && record.originalYear !== record.releaseYear ? record.originalYear : null,
+            ],
+            ["Sjanger", (record.genres || []).join(", ")],
+            ["Stil", (record.styles || []).join(", ")],
+            ["Platetilstand", record.mediaCondition ? GOLDMINE_LABEL[record.mediaCondition] : null],
+            ["Omslagstilstand", record.sleeveCondition ? GOLDMINE_LABEL[record.sleeveCondition] : null],
+            ["Tilstandsnotat", record.conditionNotes],
+            ["Kjøpt for", record.purchasePriceNOK != null ? formatKr(record.purchasePriceNOK) : null],
+            ["Kjøpsdato", formatDate(record.purchaseDate) ?? record.purchaseDate],
+            ["Kjøpt hos", record.purchasePlace],
+            ["Anskaffet", formatDate(record.acquiredAt)],
+            ["Hylleplass", record.storageLocation],
+            ["Avspillinger", record.plays > 0 ? record.plays : null],
+            ["Antatt verdi", record.estimatedValueNOK != null ? formatKr(record.estimatedValueNOK) : null],
+            ["Strekkode", record.barcode],
+            ["Lagt til", formatDate(record.addedAt)],
+          ]}
+        />
+
+        {record.discogsUrl && (
+          <div className="menu menu-gap">
+            <ExternalLink href={record.discogsUrl}>Se utgivelsen på Discogs</ExternalLink>
+          </div>
         )}
       </div>
+
+      <DetailActions
+        onEdit={() => onEdit(record)}
+        onDelete={() => onDelete(record.id)}
+        text={{
+          remove: "Slett plata",
+          confirmTitle: "Slette plata?",
+          confirmBody: `«${recordLabel(record)}» slettes for godt, med vurdering, notat og omslagsbilde. Det kan ikke angres.`,
+          keep: "Behold plata",
+          failed: "Klarte ikke å slette plata. Prøv igjen.",
+        }}
+      />
+
+      {(sheet === "rating" || sheet === "notes") && (
+        <RatingSheet
+          rating={record.myRating}
+          notes={record.myNotes}
+          focusNotes={sheet === "notes"}
+          onSave={onRate}
+          onClose={() => setSheet(null)}
+        />
+      )}
+
+      {sheet === "status" && (
+        <Sheet title="Status" onClose={() => setSheet(null)}>
+          <div className="sheet-body">
+            <SegmentedToggle
+              ariaLabel="Status"
+              value={record.status}
+              disabled={busy}
+              onChange={(status) =>
+                status !== record.status && run(() => onSetStatus(status), "Klarte ikke å endre status. Prøv igjen.")
+              }
+              options={[
+                { value: RECORD_STATUS.OWNED, label: RECORD_STATUS_LABEL[RECORD_STATUS.OWNED] },
+                { value: RECORD_STATUS.WISH, label: RECORD_STATUS_LABEL[RECORD_STATUS.WISH] },
+              ]}
+            />
+            {error && (
+              <p className="error-text" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

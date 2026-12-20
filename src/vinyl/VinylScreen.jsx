@@ -1,23 +1,48 @@
 import { useEffect, useMemo, useState } from "react";
 import { filterAndSortRecords, SORT } from "./useRecordDB.js";
-import Glyph from "../shared/components/Glyph.jsx";
-import ScreenTitle from "../shared/components/ScreenTitle.jsx";
-import CollectionLoadState from "../shared/components/CollectionLoadState.jsx";
-import RecordFilterBar from "./components/RecordFilterBar.jsx";
-import RecordSearch from "./components/RecordSearch.jsx";
+import { RECORD_STATUS } from "./recordSchema.js";
+import { plural } from "../shared/format.js";
+import { VINYL_VIEW, readVinylView, rememberVinylView } from "../shared/preferences.js";
+import CollectionHeader from "../shared/components/CollectionHeader.jsx";
+import CollectionList from "../shared/components/CollectionList.jsx";
+import ListControls from "../shared/components/ListControls.jsx";
+import MissingEntry from "../shared/components/MissingEntry.jsx";
+import RecordAdd from "./components/RecordAdd.jsx";
 import RecordForm from "./components/RecordForm.jsx";
-import RecordCard from "./components/RecordCard.jsx";
+import RecordRow, { RecordCell } from "./components/RecordRow.jsx";
 import RecordDetail from "./components/RecordDetail.jsx";
+import RecordFilters, { appliedRecordFilters, RECORD_SORT_OPTIONS } from "./components/RecordFilters.jsx";
+
+export const RECORD_FILTER_DEFAULTS = { sort: SORT.NEWEST };
 
 // Content for the vinyl collection. Navigation chrome lives in App; this renders
 // whichever screen `nav` points at.
-export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm, onBack }) {
-  const { records, loading, error, addRecord, updateRecord, deleteRecord, getCover } = db;
-  const [filters, setFilters] = useState({ sort: SORT.NEWEST });
+export default function VinylScreen({
+  nav,
+  db,
+  online,
+  filters,
+  onFilters,
+  notices,
+  onOpenDetail,
+  onOpenForm,
+  onOpenAdd,
+  onRememberAdd,
+  onLeaveAdd,
+  onScan,
+  onImport,
+  onBack,
+}) {
+  const { records, loading, error, stats, addRecord, updateRecord, deleteRecord, getCover } = db;
   const [detailCover, setDetailCover] = useState(null);
+  const [view, setView] = useState(readVinylView);
+  // The record just deleted from its detail screen: nothing is shown in the
+  // moment between the delete and the step back.
+  const [deletedId, setDeletedId] = useState(null);
 
   const visible = useMemo(() => filterAndSortRecords(records, filters), [records, filters]);
   const detailRecord = records.find((r) => r.id === nav.detailId) || null;
+  const set = (patch) => onFilters({ ...filters, ...patch });
 
   useEffect(() => {
     let alive = true;
@@ -30,9 +55,12 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
 
   // Errors propagate to the form, which shows them and stays open (K-06).
   const save = async (next, cover) => {
-    if (next.id && records.some((r) => r.id === next.id)) await updateRecord(next, cover);
+    const existing = next.id && records.some((r) => r.id === next.id);
+    if (existing) await updateRecord(next, cover);
     else await addRecord(next, cover);
-    onBack();
+    // A new record from the add screen: back to where the plus button was pressed.
+    if (!existing && nav.tab === "add") onLeaveAdd();
+    else onBack();
   };
 
   const editRecord = async (record) => {
@@ -40,17 +68,24 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
     onOpenForm({ initial: record, cover });
   };
 
-  if (detailRecord) {
+  if (nav.detailId) {
+    if (!detailRecord) {
+      if (loading || deletedId === nav.detailId) return null;
+      return <MissingEntry text="Denne plata finnes ikke lenger." onBack={onBack} />;
+    }
     return (
       <RecordDetail
+        key={detailRecord.id}
         record={detailRecord}
         cover={detailCover}
         onBack={onBack}
         onEdit={editRecord}
         onDelete={async (id) => {
           await deleteRecord(id);
+          setDeletedId(id);
           onBack();
         }}
+        onRate={(myRating, myNotes) => updateRecord({ ...detailRecord, myRating, myNotes })}
         onSetStatus={(status) => updateRecord({ ...detailRecord, status })}
       />
     );
@@ -58,70 +93,114 @@ export default function VinylScreen({ nav, db, online, onOpenDetail, onOpenForm,
 
   if (nav.form) {
     return (
-      <div style={{ paddingTop: "var(--sp-3)" }}>
-        <ScreenTitle>{nav.form.initial?.id ? "Rediger plate" : "Ny plate"}</ScreenTitle>
-        <RecordForm
-          initial={nav.form.initial}
-          initialCover={nav.form.cover}
-          records={records}
-          onSave={save}
-          onCancel={onBack}
-          onOpenExisting={onOpenDetail}
-        />
-      </div>
+      <RecordForm
+        initial={nav.form.initial}
+        initialCover={nav.form.cover}
+        records={records}
+        onSave={save}
+        onCancel={onBack}
+        onOpenExisting={onOpenDetail}
+      />
     );
   }
 
   if (nav.tab === "add") {
     return (
-      <div style={{ paddingTop: "var(--sp-3)" }}>
-        <ScreenTitle>Legg til plate</ScreenTitle>
-        {!online && (
-          <p className="hint" style={{ marginBottom: "var(--sp-3)" }}>
-            Uten nett kan du ikke søke i Discogs, men du kan legge inn plata manuelt.
-          </p>
-        )}
-        <RecordSearch
-          records={records}
-          onSelect={({ record, cover }) => onOpenForm({ initial: record, cover })}
-          onManual={(initial) => onOpenForm({ initial, cover: null })}
-          onOpenExisting={onOpenDetail}
-        />
-      </div>
+      <RecordAdd
+        records={records}
+        add={nav.add}
+        online={online}
+        onSelect={({ record, cover }) => onOpenForm({ initial: record, cover })}
+        onManual={(initial) => onOpenForm({ initial, cover: null })}
+        onOpenExisting={onOpenDetail}
+        onRemember={onRememberAdd}
+        onBack={onBack}
+      />
     );
   }
 
-  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
+  const applied = appliedRecordFilters(filters, set);
+  const narrowed = Boolean(filters.search) || applied.length > 0 || filters.status === RECORD_STATUS.WISH;
+  const count = (n) => plural(n, "plate", "plater");
+  const summary = narrowed
+    ? `${visible.length} av ${count(records.length)}`
+    : [count(records.length), stats.wish > 0 ? `${stats.wish} på ønskelisten` : null].filter(Boolean).join(" · ");
+  const ready = !loading && !error && records.length > 0;
+  const grid = view === VINYL_VIEW.GRID;
+  const open = (record) => onOpenDetail(record.id);
+
+  const toggleView = () => {
+    const next = grid ? VINYL_VIEW.LIST : VINYL_VIEW.GRID;
+    setView(next);
+    rememberVinylView(next);
+  };
 
   return (
-    <div className="stack">
-      <h1 className="sr-only">Platesamling</h1>
-      <RecordFilterBar filters={filters} onChange={setFilters} />
-      {visible.length === 0 ? (
-        <div className="empty-state">
-          <Glyph name="music" className="glyph-icon" />
-          {records.length > 0 ? (
-            <>
-              <p>Ingen plater passer filtrene du har satt.</p>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setFilters({ sort: SORT.NEWEST })}
-              >
-                Nullstill filtre
-              </button>
-            </>
-          ) : (
-            <p>Ingen plater ennå. Gå til «Legg til» for å registrere den første.</p>
-          )}
-        </div>
-      ) : (
-        <div className="stack-sm" style={{ gap: 10 }}>
-          {visible.map((r) => (
-            <RecordCard key={r.id} record={r} onOpen={(rec) => onOpenDetail(rec.id)} />
-          ))}
-        </div>
+    <div className="screen">
+      <CollectionHeader
+        title="Vinyl"
+        searchLabel="Søk i platene"
+        search={filters.search}
+        onSearch={(search) => set({ search: search || undefined })}
+        onScan={onScan}
+        view={{
+          icon: grid ? "list" : "grid",
+          label: grid ? "Vis som liste" : "Vis som omslag",
+          toggle: toggleView,
+        }}
+        showActions={ready}
+      />
+      {ready && (
+        <ListControls
+          applied={applied}
+          filterCount={applied.length}
+          onReset={() => onFilters({ ...RECORD_FILTER_DEFAULTS, sort: filters.sort, search: filters.search })}
+          sort={filters.sort}
+          sortOptions={RECORD_SORT_OPTIONS}
+          onSort={(sort) => set({ sort })}
+          wish={{
+            on: filters.status === RECORD_STATUS.WISH,
+            toggle: () => set({ status: filters.status === RECORD_STATUS.WISH ? undefined : RECORD_STATUS.WISH }),
+          }}
+          filterFields={<RecordFilters filters={filters} set={set} />}
+          resultLabel={`Vis ${count(visible.length)}`}
+        />
       )}
+      <CollectionList
+        loading={loading}
+        error={error}
+        total={records.length}
+        shown={visible.length}
+        notices={notices}
+        onReset={() => onFilters({ ...RECORD_FILTER_DEFAULTS, sort: filters.sort })}
+        onAdd={onOpenAdd}
+        onImport={onImport}
+        text={{
+          summary,
+          noMatch: "Ingen plater passer søket og filtrene du har satt.",
+          emptyTitle: "Ingen plater ennå",
+          emptyBody: "Skann strekkoden på omslaget, søk på Discogs eller legg inn plata selv.",
+          addLabel: "Legg til plate",
+        }}
+      >
+        {grid ? (
+          <ul className="grid">
+            {visible.map((r) => (
+              <li key={r.id}>
+                <RecordCell record={r} onOpen={open} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="list">
+            {visible.map((r) => (
+              <li key={r.id}>
+                <RecordRow record={r} onOpen={open} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </CollectionList>
     </div>
   );
 }

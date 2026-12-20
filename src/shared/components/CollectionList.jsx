@@ -1,0 +1,64 @@
+import CollectionLoadState from "./CollectionLoadState.jsx";
+
+/**
+ * What sits under a collection's controls: the summary line, the notices, and
+ * then the entries, the "nothing matches" state or the first-run state. Knows
+ * no domain fields (ADR-5); the collection passes texts and the rendered rows.
+ *
+ * `text`: { summary, noMatch, emptyTitle, emptyBody, addLabel }.
+ */
+export default function CollectionList({
+  loading,
+  error,
+  total,
+  shown,
+  text,
+  notices,
+  onReset,
+  onAdd,
+  onImport,
+  children,
+}) {
+  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
+
+  if (total === 0) {
+    return (
+      <>
+        {notices}
+        <div className="empty">
+          <h2 className="t-title">{text.emptyTitle}</h2>
+          <p className="soft">{text.emptyBody}</p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-primary btn-block" onClick={onAdd}>
+              {text.addLabel}
+            </button>
+            <button type="button" className="btn btn-secondary btn-block" onClick={onImport}>
+              Gjenopprett fra sikkerhetskopi
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p className="summary" role="status">
+        {text.summary}
+      </p>
+      {notices}
+      {shown === 0 ? (
+        <div className="empty">
+          <p>{text.noMatch}</p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-secondary btn-block" onClick={onReset}>
+              Nullstill søk og filtre
+            </button>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
+    </>
+  );
+}

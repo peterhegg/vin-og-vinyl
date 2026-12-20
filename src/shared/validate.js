@@ -39,4 +39,4 @@ export function errorProps(errors, field) {
     : {};
 }
 
-export const SAVE_FAILED = "Klarte ikke å lagre. Ingenting ble endret — prøv igjen.";
+export const SAVE_FAILED = "Klarte ikke å lagre. Ingenting ble endret. Prøv igjen.";

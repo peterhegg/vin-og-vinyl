@@ -6,14 +6,16 @@
 export default function CollectionLoadState({ loading, error }) {
   if (error) {
     return (
-      <div className="empty-state" role="alert">
-        <p>
-          Fikk ikke åpnet samlingen. Dataene er trolig fortsatt der — lukk andre faner med appen og
-          last inn på nytt.
+      <div className="empty" role="alert">
+        <h2 className="t-title">Fikk ikke åpnet samlingen</h2>
+        <p className="soft">
+          Dataene er trolig fortsatt der. Lukk andre faner med appen og last inn på nytt.
         </p>
-        <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
-          Last inn på nytt
-        </button>
+        <div className="empty-actions">
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => window.location.reload()}>
+            Last inn på nytt
+          </button>
+        </div>
       </div>
     );
   }

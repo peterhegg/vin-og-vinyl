@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBarcode } from "../useBarcode.js";
 import { productCodeProblem, validateProductCode } from "../barcode/ean.js";
+import { onBackPress } from "../useNav.js";
+import Icon from "./Icon.jsx";
+import IconButton from "./IconButton.jsx";
 
 const HELP_AFTER_MS = 8000;
 
@@ -29,8 +32,20 @@ const zoomSteps = (cap) =>
  * Full-screen scanner. Three ways in: the live camera, a photo of the barcode,
  * or typing the digits under it. Calls `onDetected(code, { format, source })`
  * once with a check-digit-verified code, then `onClose()`.
+ *
+ * `onCancel` is the user backing out (the close button, Escape); it defaults to
+ * `onClose`. `closeOnBack` makes Android's back gesture do the same instead of
+ * leaving the screen underneath. `modes` is an optional row shown above the
+ * diagnostics link, used by the add screen for its mode switch.
  */
-export default function BarcodeScanner({ onDetected, onClose }) {
+export default function BarcodeScanner({
+  onDetected,
+  onClose,
+  onCancel = onClose,
+  closeOnBack = false,
+  title = "Skann strekkode",
+  modes = null,
+}) {
   const [mode, setMode] = useState("camera"); // camera | manual
   const [message, setMessage] = useState(null); // photo result / hints
   const [busyPhoto, setBusyPhoto] = useState(false);
@@ -87,7 +102,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCancel();
         return;
       }
       if (e.key !== "Tab" || !overlayRef.current) return;
@@ -97,17 +112,30 @@ export default function BarcodeScanner({ onDetected, onClose }) {
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === overlayRef.current)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onCancel]);
+
+  useEffect(() => (closeOnBack ? onBackPress(onCancel) : undefined), [closeOnBack, onCancel]);
+
+  // A dialog takes focus when it opens and hands it back when it closes
+  // (WCAG 2.4.3). The typed-digits field takes it itself when that mode opens.
+  useEffect(() => {
+    const opener = document.activeElement;
+    overlayRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   const onPhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -120,7 +148,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
       if (hit) finish(hit, "photo");
       else {
         setMessage(
-          "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn — eller skriv tallene."
+          "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn. Du kan også skrive tallene."
         );
       }
     } catch (err) {
@@ -147,20 +175,52 @@ export default function BarcodeScanner({ onDetected, onClose }) {
   // After a refusal the user may have allowed the camera in site settings: let them retry.
   const restartable = status === "error" && error?.kind !== "unsupported";
 
+  const camera = mode === "camera";
+  const zoomOn = (z) => Math.abs((zoom ?? 1) - z) < 0.05;
+
   return (
-    <div className="scanner-overlay" role="dialog" aria-modal="true" aria-label="Skann strekkode" ref={overlayRef}>
-      {mode === "camera" ? (
+    <div
+      className={`scanner ${camera ? "scanner--camera" : "scanner--manual"}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+      ref={overlayRef}
+    >
+      <div className="scanner-top">
+        <IconButton icon="close" label="Lukk" onClick={onCancel} />
+        <h2 className="t-label">{title}</h2>
+        {camera && status === "scanning" && controls.torch ? (
+          <IconButton
+            icon="flash"
+            label="Lommelykt"
+            aria-pressed={torchOn}
+            onClick={() => scanner.setTorch(!torchOn)}
+          />
+        ) : (
+          <span className="scanner-top-side" />
+        )}
+      </div>
+
+      {camera ? (
         <div className="scanner-stage">
           <video ref={videoRef} className="scanner-video" muted playsInline />
-          {status === "scanning" && <div className="scanner-frame" aria-hidden="true" />}
+          {status === "scanning" && (
+            <div className="scanner-frame" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          )}
 
           <div className="scanner-status" aria-live="polite">
             {status === "starting" && <p>Starter kamera…</p>}
             {status === "scanning" && !showHelp && <p>Hold strekkoden innenfor rammen</p>}
             {status === "scanning" && showHelp && (
               <p>
-                Får du den ikke lest? Hold telefonen 15–20 cm unna og prøv 2× zoom, slå på lommelykten ved
-                dårlig lys — eller ta bilde eller skriv tallene.
+                Får du den ikke lest? Hold telefonen 15–20 cm unna og prøv 2× zoom, slå på lommelykten
+                ved dårlig lys, eller ta bilde eller skriv tallene.
               </p>
             )}
             {status === "paused" && <p>Kameraet er satt på pause.</p>}
@@ -175,7 +235,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
                     : "Den innebygde strekkodeleseren ble ikke lastet, så telefonens egen brukes."}{" "}
                   Det skjer gjerne rett etter en oppdatering av appen.
                 </p>
-                <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+                <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
                   Last inn appen på nytt
                 </button>
               </>
@@ -188,27 +248,18 @@ export default function BarcodeScanner({ onDetected, onClose }) {
             )}
           </div>
 
-          {status === "scanning" && (controls.torch || controls.zoom || controls.cameras.length > 1) && (
+          {status === "scanning" && (controls.zoom || controls.cameras.length > 1) && (
             <div className="scanner-controls">
-              {controls.torch && (
-                <button
-                  type="button"
-                  className={`chip${torchOn ? " chip--on" : ""}`}
-                  aria-pressed={torchOn}
-                  onClick={() => scanner.setTorch(!torchOn)}
-                >
-                  Lommelykt
-                </button>
-              )}
               {zoomSteps(controls.zoom).map((z) => (
                 <button
                   key={z}
                   type="button"
-                  className={`chip${Math.abs((zoom ?? 1) - z) < 0.05 ? " chip--on" : ""}`}
-                  aria-pressed={Math.abs((zoom ?? 1) - z) < 0.05}
+                  className="chip"
+                  aria-pressed={zoomOn(z)}
                   aria-label={`Zoom ${String(z).replace(".", ",")} ganger`}
                   onClick={() => scanner.setZoom(z)}
                 >
+                  {zoomOn(z) && <Icon name="check" small />}
                   {String(z).replace(".", ",")}×
                 </button>
               ))}
@@ -222,33 +273,32 @@ export default function BarcodeScanner({ onDetected, onClose }) {
         </div>
       ) : (
         <form className="scanner-stage scanner-panel" onSubmit={submitTyped} noValidate>
-          <label htmlFor="typed-code" className="scanner-panel-label">
-            Tallene under strekkoden
-          </label>
-          <input
-            id="typed-code"
-            className="input"
-            inputMode="numeric"
-            autoComplete="off"
-            autoFocus
-            placeholder="f.eks. 7012345678901"
-            value={typed}
-            aria-invalid={typedError ? true : undefined}
-            aria-describedby={typedError ? "typed-code-error" : undefined}
-            onChange={(e) => {
-              setTyped(e.target.value.replace(/[^\d ]/g, ""));
-              setTypedError(null);
-            }}
-          />
-          {typedError && (
-            <p id="typed-code-error" className="error-text" role="alert" style={{ margin: 0 }}>
-              {typedError}
-            </p>
-          )}
-          <button type="submit" className="btn btn-primary">
+          <div className="field">
+            <label htmlFor="typed-code">Tallene under strekkoden</label>
+            <input
+              id="typed-code"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              placeholder="f.eks. 7012345678901"
+              value={typed}
+              aria-invalid={typedError ? true : undefined}
+              aria-describedby={typedError ? "typed-code-error" : undefined}
+              onChange={(e) => {
+                setTyped(e.target.value.replace(/[^\d ]/g, ""));
+                setTypedError(null);
+              }}
+            />
+            {typedError && (
+              <p id="typed-code-error" className="error-text" role="alert">
+                {typedError}
+              </p>
+            )}
+          </div>
+          <button type="submit" className="btn btn-primary btn-block">
             Bruk koden
           </button>
-          <button type="button" className="btn-link" onClick={() => setMode("camera")}>
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => setMode("camera")}>
             Tilbake til kameraet
           </button>
         </form>
@@ -256,19 +306,19 @@ export default function BarcodeScanner({ onDetected, onClose }) {
 
       {showDiag && <Diagnostics diag={diag} controls={controls} zoom={zoom} torchOn={torchOn} status={status} />}
 
-      <div className="scanner-actions stack-sm">
-        <div className="row">
+      <div className="scanner-actions">
+        <div className="hstack">
           <button
             type="button"
-            className="btn btn-ghost"
-            style={{ flex: 1 }}
+            className="btn btn-secondary"
             disabled={busyPhoto}
             onClick={() => photoRef.current?.click()}
           >
+            <Icon name="camera" small />
             Ta bilde
           </button>
-          {mode === "camera" && (
-            <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setMode("manual")}>
+          {camera && (
+            <button type="button" className="btn btn-secondary" onClick={() => setMode("manual")}>
               Skriv tallene
             </button>
           )}
@@ -281,12 +331,10 @@ export default function BarcodeScanner({ onDetected, onClose }) {
           hidden
           onChange={onPhoto}
         />
-        <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={onClose}>
-          Avbryt
-        </button>
+        {modes}
         <button
           type="button"
-          className="btn-link scanner-diag-toggle"
+          className="btn-text scanner-diag-toggle"
           aria-expanded={showDiag}
           onClick={() => setShowDiag((v) => !v)}
         >

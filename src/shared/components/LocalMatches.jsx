@@ -5,19 +5,17 @@
 export default function LocalMatches({ heading, items, onOpen }) {
   if (!items.length) return null;
   return (
-    <section className="stack-sm" aria-label={heading}>
-      <p className="hint" style={{ margin: 0 }}>
-        <strong style={{ color: "var(--text)" }}>{heading}</strong>
-      </p>
-      <ul className="plain-list">
+    <section aria-label={heading}>
+      <h2 className="group-head">{heading}</h2>
+      <ul className="list">
         {items.map((it) => (
           <li key={it.id}>
-            <button type="button" className="result-item" onClick={() => onOpen(it.id)}>
-              <span className="card-title-row">
-                <span className="item-name result-title">{it.title}</span>
-                {it.tag && <span className="tag">{it.tag}</span>}
+            <button type="button" className="hit" onClick={() => onOpen(it.id)}>
+              <span className="hit-text">
+                <span className="t-name">{it.title}</span>
+                {it.meta && <span className="t-meta soft">{it.meta}</span>}
               </span>
-              {it.meta && <span className="result-meta">{it.meta}</span>}
+              {it.tag && <span className="badge">{it.tag}</span>}
             </button>
           </li>
         ))}

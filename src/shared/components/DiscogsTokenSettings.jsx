@@ -48,17 +48,19 @@ export default function DiscogsTokenSettings() {
   }
 
   return (
-    <div className="field">
-      <label htmlFor="discogs-token">Discogs-søk</label>
+    <section className="sec sec-divided stack-md" aria-labelledby="discogs-title">
+      <h2 id="discogs-title" className="t-name">
+        Discogs-søk
+      </h2>
       {state.hasToken ? (
         <>
-          <p className="hint" style={{ margin: 0 }}>
+          <p className="hint">
             Vinylsøket går rett fra denne telefonen til Discogs
             {state.user ? <> som <strong>{state.user}</strong></> : null}.
           </p>
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-secondary btn-block"
             onClick={() => {
               saveDiscogsToken(null);
               setRemoved(true);
@@ -68,37 +70,50 @@ export default function DiscogsTokenSettings() {
           </button>
         </>
       ) : (
-        <form className="stack" onSubmit={handleSave}>
+        <form className="stack-md" onSubmit={handleSave}>
           {/* Q1-02: removing it here does not revoke it at Discogs. */}
           {removed && (
-            <p className="hint" role="status" style={{ margin: 0 }}>
+            <p className="hint" role="status">
               Tokenet er fjernet fra telefonen, men virker fortsatt hos Discogs. Skal du ikke bruke det
               igjen, slett det også under discogs.com/settings/developers.
             </p>
           )}
-          <p className="hint" style={{ margin: 0 }}>
+          <p className="hint">
             Vinylsøket deler kø med mange andre og blir ofte avvist. Med ditt eget token
             søker telefonen direkte. Lag et under{" "}
-            <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+            <a
+              className="link"
+              href="https://www.discogs.com/settings/developers"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               discogs.com/settings/developers
             </a>{" "}
             («Generate new token») og lim det inn her. Det lagres bare på denne telefonen.
           </p>
-          <input
-            id="discogs-token"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Personal access token"
-          />
-          {error && <p className="error-text" style={{ margin: 0 }}>{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={!draft.trim() || busy}>
+          <div className="field">
+            <label htmlFor="discogs-token">Personlig token</label>
+            <input
+              id="discogs-token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "discogs-token-error" : undefined}
+            />
+            {error && (
+              <p id="discogs-token-error" className="error-text" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+          <button type="submit" className="btn btn-primary btn-block" disabled={!draft.trim() || busy}>
             {busy ? "Sjekker hos Discogs …" : "Lagre token"}
           </button>
         </form>
       )}
-    </div>
+    </section>
   );
 }
