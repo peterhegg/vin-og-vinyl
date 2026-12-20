@@ -11,8 +11,19 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 - **Synk trinn 1:** «Send til annen enhet» (delingsmeny) og «Hent fra fil» → «Slå sammen». Den nyeste endringen vinner, og slettinger følger med. Før noe erstattes eller slettes, lastes en sikkerhetskopi ned. Tokenet er aldri med i fila.
 - **Tre runder sikkerhet og feil (Q1, Q2, J):** ingen kritiske funn; høye og middels funn er rettet, med to unntak fra runde 1: Q1-02 (delt lagring) har fått advarsel, men krever at appen flyttes, og Q1-07 (Vite-oppgradering, berører bare utviklingsserveren) er ikke gjort. I J er også de fire lave funnene fra Q2 rettet.
 
+- **Runde 2 (20.12.2026):**
+  - **Vinoppslag på strekkode** (L): fyller navn, type, volum, pris, land, region og mer når Vinmonopolet kjenner koden; ellers Open Food Facts, så navnesøk. Koden huskes gjennom navnesøk.
+  - **Plate uten strekkode** (M): søk på katalognummer og «Les plate fra bilde» (KI).
+  - **Egne bilder** (N): flere bilder per vin og plate med ett hovedbilde, miniatyr i listen og stort på detaljsiden. Følger med i sikkerhetskopi, eksport og «Slå sammen».
+  - **Tre vinlister** (O): Vinkjelleren, Dine viner og Ønskeliste. «Åpnet en flaske» teller ned og spør om vurdering. Gamle viner sorteres automatisk.
+  - **Planlegg kvelden** (Q, R): egen fane «Kveld». Veiviser, gratisplan med tidslinje, servering, musikk og handleliste, og «Forbedre med AI» (maks 10 per dag og 40 per måned). Planen kan endres etterpå og lagres ikke. Butikklenker til Platekompaniet og Big Dipper.
+  - **Sikkerhet og feil i runde 2** (S, `1e3e021`): 4 middels og 4 lave funn rettet, ingen kritiske eller høye. Rapport: `docs/analysis/S-kontroll.md`.
+
 ## Ikke testet
 
+- Alt nytt i runde 2 på din telefon: egne bilder (kamera, galleri), de tre vinlistene, «Planlegg kvelden» (dra med finger, offline, kamera fra strekkodeknappen).
+- Eksport, import og «Slå sammen» med bilder mellom to ekte telefoner.
+- Workeren mot ekte Anthropic, Discogs og Vinmonopolet etter S-rettelsene (testene bruker falske svar).
 - Skanning av plate på telefonen (vinflasker leses).
 - Android-delingsarket og om sikkerhetskopien før import faktisk lastes ned der.
 - Tilbakegesten i installert app.
@@ -31,3 +42,7 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 8. Vite-oppgradering til 8.1.7 eller nyere (Q1-07): krever nedlasting.
 9. Slette den gamle Workeren `vinkjeller-proxy` (svarer fortsatt, har gammel kode uten sperre; appen bruker `vin-og-vinyl-proxy`). Krever ditt ja.
 10. Vinoppslag på strekkode er publisert med et uoffisielt oppslag hos Vinmonopolet (kan slutte å virke). Alle som henter app-tokenet fra den publiserte koden kan bruke ruten. Av: `BARCODE_LOOKUP = "off"` i `wrangler.toml`, så deploy.
+11. Prøv runde 2 på telefonen: legg til bilder, bruk de tre vinlistene og lag en kveld. Lukk appen helt og åpne den to ganger for å få ny versjon. Oppdater begge telefonene før du sender filer mellom dem (gammel versjon beholder bare hovedbildet og avviser filer over 64 MB).
+12. «Hent spor og spilletid» (spec 6b/25 i `docs/analysis/Q-kveld-spec.md`) er ikke bygd. Si fra om du vil ha den.
+13. Tre valg fra S: **V-01** Origin-sjekken på KI-ruten kan forfalskes utenfor nettleser (verste utfall: dagens KI-plasser brukes opp; å stoppe det krever innlogging per telefon eller Turnstile). **V-02** en sikkerhetskopi over 256 MB lages uten advarsel, men kan ikke leses inn igjen (ca. 1800 bilder). **V-03** «Slå sammen» beholder bare bildene til den nyeste oppføringen (sikkerhetskopien før import har de andre).
+14. KI-bildelesing og «Forbedre med AI» bruker kreditt på Anthropic-kontoen din (ca. 5–11 øre per plan, ca. 20 øre per bilde). Sjekk saldoen innimellom.
