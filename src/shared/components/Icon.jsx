@@ -181,6 +181,61 @@ const PATHS = {
       <path d="M19.5 4.5v4h-4" />
     </>
   ),
+  // "Planlegg kvelden"
+  moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+  sparkle: (
+    <>
+      <path d="M12 3.5l1.7 5 5 1.7-5 1.7-1.7 5-1.7-5-5-1.7 5-1.7z" />
+      <path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />
+    </>
+  ),
+  thermo: (
+    <>
+      <path d="M10 4.5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z" />
+      <path d="M12 10v6" />
+    </>
+  ),
+  timer: (
+    <>
+      <circle cx="12" cy="13.5" r="7" />
+      <path d="M12 13.5V10M10 3h4" />
+    </>
+  ),
+  fridge: (
+    <>
+      <rect x="6" y="3" width="12" height="18" rx="1.5" />
+      <path d="M6 10h12M9 6v2M9 13v3" />
+    </>
+  ),
+  cheese: (
+    <>
+      <path d="M3.5 16.5L14 6l6.5 4.5v6z" />
+      <path d="M3.5 16.5h17" />
+      <circle cx="12" cy="13" r="1.2" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="M4 12l16-8-6 16-2.5-6.5z" />
+      <path d="M11.5 13.5L20 4" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="1.5" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+    </>
+  ),
+  drag: (
+    <>
+      <circle cx="9" cy="6" r="1.4" {...dot} />
+      <circle cx="15" cy="6" r="1.4" {...dot} />
+      <circle cx="9" cy="12" r="1.4" {...dot} />
+      <circle cx="15" cy="12" r="1.4" {...dot} />
+      <circle cx="9" cy="18" r="1.4" {...dot} />
+      <circle cx="15" cy="18" r="1.4" {...dot} />
+    </>
+  ),
 };
 
 export default function Icon({ name, small = false, className }) {

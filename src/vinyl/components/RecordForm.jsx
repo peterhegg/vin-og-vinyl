@@ -415,6 +415,25 @@ export default function RecordForm({
             </p>
 
             <div className="field">
+              <span className="field-label" id="energy-label">
+                Stemning i «Planlegg kvelden»
+              </span>
+              <SegmentedToggle
+                ariaLabel="Stemning, fra rolig til fest"
+                value={record.energy ?? null}
+                onChange={(energy) => set({ energy: energy === record.energy ? null : energy })}
+                options={[
+                  { value: 1, label: "Rolig" },
+                  { value: 2, label: "Lav" },
+                  { value: 3, label: "Middels" },
+                  { value: 4, label: "Høy" },
+                  { value: 5, label: "Fest" },
+                ]}
+              />
+              <p className="field-note">Trykk igjen for å fjerne. Uten valg gjetter appen ut fra stilen.</p>
+            </div>
+
+            <div className="field">
               <label htmlFor="conditionNotes">Tilstandsnotat</label>
               <input
                 id="conditionNotes"

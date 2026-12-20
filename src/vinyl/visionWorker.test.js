@@ -81,10 +81,10 @@ test("is off without the switch, the key or the budget", async () => {
     const res = await call(vars);
     assert.deepEqual([res.status, res.body.error, res.seen.length], [501, "vision_off", 0], missing);
     const features = await call(vars, { path: "/features", method: "GET" });
-    assert.deepEqual(features.body, { vision: false });
+    assert.deepEqual(features.body, { vision: false, eveningAi: false });
   }
   const features = await call(env(), { path: "/features", method: "GET" });
-  assert.deepEqual(features.body, { vision: true });
+  assert.deepEqual(features.body, { vision: true, eveningAi: false });
 });
 
 test("stops at the daily limit", async () => {

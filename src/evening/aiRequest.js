@@ -1,0 +1,213 @@
+// "Forbedre med AI", app side: what is sent (and what is not), checking what comes
+// back, and checking suggested wines against Vinmonopolet's official search.
+
+import { foldText } from "../shared/localMatch.js";
+import { inCellar } from "../wine/wineSchema.js";
+import { musicYear } from "../vinyl/recordSchema.js";
+import { energyOf } from "./energy.js";
+import { normalizeEdits, rankRecords, rankWines, resolveAnswers, suggestedBottles } from "./plan.js";
+import { sidesOf } from "./sides.js";
+import { bodyOf } from "./serving.js";
+
+export const MAX_AI_WINES = 40;
+export const MAX_AI_RECORDS = 60;
+
+/**
+ * The request for the Worker. Short ids (w1, r1, …) stand in for the app's own
+ * ids, and `idMap` translates the answer back. Notes, photos, shelf place, where
+ * and for how much a thing was bought, barcodes and store ids are never included.
+ */
+export function buildAiRequest(rawAnswers, library, plan, edits, { year } = {}) {
+  const a = resolveAnswers(rawAnswers);
+  const E = normalizeEdits(edits);
+  const idMap = { wines: {}, records: {} };
+  const wineRows = a.parts === "vinyl" ? [] : rankWines(a, library, plan, E, { year }).slice(0, MAX_AI_WINES);
+  const recordRows = a.parts === "wine" ? [] : rankRecords(a, library, plan, E).slice(0, MAX_AI_RECORDS);
+
+  const wines = wineRows.map(({ wine: w, source }, i) => {
+    const id = `w${i + 1}`;
+    idMap.wines[id] = w.id;
+    return {
+      id,
+      name: w.name,
+      producer: w.producer,
+      type: w.type,
+      vintage: w.vintage,
+      country: w.country,
+      region: w.region,
+      grapes: w.grapes.slice(0, 6),
+      body: bodyOf(w) != null ? `Fylde ${bodyOf(w)} av 12` : "",
+      foodPairing: w.foodPairing,
+      myScore: w.myScore,
+      bottles: w.quantity,
+      drinkFrom: w.drinkFrom,
+      drinkBy: w.drinkBy,
+      priceNOK: w.priceNOK,
+      source,
+    };
+  });
+  const records = recordRows.map(({ record: r }, i) => {
+    const id = `r${i + 1}`;
+    idMap.records[id] = r.id;
+    return {
+      id,
+      artist: r.artist,
+      title: r.title,
+      year: musicYear(r),
+      genres: r.genres.slice(0, 4),
+      styles: r.styles.slice(0, 5),
+      sides: sidesOf(r).map((s) => s.minutes),
+      myRating: r.myRating,
+      owned: r.status === "owned",
+      energy: energyOf(r),
+    };
+  });
+  const short = (kind, ids) => {
+    const reverse = new Map(Object.entries(idMap[kind]).map(([k, v]) => [v, k]));
+    return ids.map((id) => reverse.get(id)).filter(Boolean);
+  };
+  const total = suggestedBottles(a.guests, a.hours);
+  const request = {
+    answers: {
+      parts: a.parts,
+      guests: a.guests,
+      start: a.start,
+      hours: a.hours,
+      food: a.food,
+      foodText: a.foodText.slice(0, 100),
+      buyBottles: a.buyBottles,
+      cellarBottles: a.wineSources.cellar ? Math.max(0, total - a.buyBottles) : 0,
+      newWines: a.wineSources.newAtVinmonopolet,
+      price: a.pricePerBottle,
+      genres: a.genres,
+      moods: a.moods,
+      decades: a.decades,
+      artists: a.artists.map((n) => n.slice(0, 100)),
+    },
+    wines,
+    records,
+    draft: {
+      wines: short("wines", plan.wines.map((s) => s.wineId).filter(Boolean)),
+      records: short("records", plan.records.map((r) => r.id)),
+    },
+    pinned: [
+      ...short("wines", E.added.filter((x) => x.kind === "wine").map((x) => x.id)),
+      ...short("records", E.added.filter((x) => x.kind === "record").map((x) => x.id)),
+    ],
+    order: E.recordOrder ? short("records", E.recordOrder) : null,
+  };
+  return { request, idMap, counts: { wines: wines.length, records: records.length } };
+}
+
+/**
+ * The answer turned into picks for `buildEveningPlan`, or null when it holds
+ * nothing to pick. Unknown ids are dropped, a wine never gets more bottles than
+ * there are, and the cellar total is cut to what the evening needs.
+ */
+export function applyAiResponse(answer, idMap, library, rawAnswers) {
+  if (!answer || typeof answer !== "object") return null;
+  const a = resolveAnswers(rawAnswers);
+  const byId = new Map(library.wines.map((w) => [w.id, w]));
+  const recordIds = new Set(library.records.map((r) => r.id));
+  const cellarNeed = a.wineSources.cellar ? Math.max(0, suggestedBottles(a.guests, a.hours) - a.buyBottles) : 0;
+  let cellarLeft = cellarNeed;
+  const seen = new Set();
+  const wines = [];
+  for (const p of Array.isArray(answer.wines) ? answer.wines : []) {
+    const wine = byId.get(idMap.wines[p?.id]);
+    if (!wine || seen.has(wine.id)) continue;
+    seen.add(wine.id);
+    let bottles = Math.max(1, Math.round(Number(p.bottles) || 1));
+    if (inCellar(wine)) {
+      bottles = Math.min(bottles, wine.quantity, cellarLeft);
+      if (bottles < 1) continue;
+      cellarLeft -= bottles;
+    }
+    wines.push({ wineId: wine.id, bottles, why: String(p.why ?? "").slice(0, 140) });
+  }
+  const records = [];
+  const seenRec = new Set();
+  for (const p of Array.isArray(answer.records) ? answer.records : []) {
+    const id = idMap.records[p?.id];
+    if (!id || !recordIds.has(id) || seenRec.has(id)) continue;
+    seenRec.add(id);
+    records.push({ recordId: id, why: String(p.why ?? "").slice(0, 140) });
+  }
+  const snacks = (Array.isArray(answer.snacks) ? answer.snacks : [])
+    .map((s) => ({ name: String(s?.name ?? "").slice(0, 80), why: String(s?.why ?? "").slice(0, 140) }))
+    .filter((s) => s.name)
+    .slice(0, 6);
+  const suggestions = Array.isArray(answer.suggestions) ? answer.suggestions.slice(0, 3) : [];
+  if (!wines.length && !records.length && !suggestions.length) return null;
+  return { wines, records: records.length ? records : null, snacks, suggestions, note: String(answer.note ?? "").slice(0, 300) };
+}
+
+// ------------------------------------------------ suggested wines → Vinmonopolet
+
+const SMALL_WORDS = new Set(["de", "di", "da", "del", "della", "le", "la", "les", "du", "des", "von", "van", "the", "and", "et", "og", "domaine", "chateau", "château"]);
+
+const words = (text) =>
+  foldText(text)
+    .replace(/\b(1[89]|2[01])\d{2}\b/g, " ")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
+
+/** How much of the suggestion's words are in the product name, 0..1. */
+export function matchRatio(suggestion, productName) {
+  const wanted = words(suggestion);
+  if (!wanted.length) return 0;
+  const name = foldText(productName);
+  return wanted.filter((w) => name.includes(w)).length / wanted.length;
+}
+
+export const MIN_MATCH = 0.6;
+
+/**
+ * Each suggestion is looked up in the official search (`search(term)` → products
+ * with `name`, `vinmonopoletId`, `vinmonopoletUrl`). A suggestion is kept only
+ * when a hit shares at least 60 % of its words, and then carries Vinmonopolet's
+ * own name and link, never the model's. No price is ever added.
+ */
+export async function verifySuggestions(suggestions, search) {
+  const found = [];
+  let dropped = 0;
+  for (const s of suggestions.slice(0, 3)) {
+    const fullName = String(s.name ?? "").trim();
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    const queries = [fullName, parts.slice(-3).join(" "), parts.slice(-2).join(" ")].filter((q, i, all) => q && all.indexOf(q) === i);
+    if (s.vintage) queries.push(`${parts.slice(-2).join(" ")} ${s.vintage}`);
+    let best = null;
+    for (const q of queries.slice(0, 4)) {
+      let hits = [];
+      try {
+        hits = await search(q.slice(0, 100));
+      } catch {
+        hits = [];
+      }
+      for (const hit of hits) {
+        if (!hit.vinmonopoletId && !hit.vinmonopoletUrl) continue;
+        const ratio = matchRatio(fullName, hit.name);
+        if (ratio >= MIN_MATCH && (!best || ratio > best.ratio)) best = { hit, ratio };
+      }
+      if (best) break;
+    }
+    if (best) {
+      found.push({
+        name: best.hit.name,
+        productId: best.hit.vinmonopoletId ?? null,
+        url: best.hit.vinmonopoletUrl ?? null,
+        type: s.type || "",
+        why: s.why || "",
+      });
+    } else dropped += 1;
+  }
+  return { found, dropped };
+}
+
+/** The message for a failed round trip (docs/analysis/Q-kveld-spec.md 5.6). */
+export function aiErrorText(error, online = navigator.onLine !== false) {
+  if (!online || error?.code === "network") return "Krever nett. Gratisplanen virker uten.";
+  if (error?.reason === "evening_daily_limit") return "Dagens AI-forbedringer er brukt opp. Prøv i morgen.";
+  if (error?.reason === "evening_monthly_limit") return "AI-forbedringene for denne måneden er brukt opp.";
+  return "Fikk ikke svar. Gratisplanen står.";
+}

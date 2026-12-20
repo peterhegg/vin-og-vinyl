@@ -5,14 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 // hardware key included) pops it via popstate. The stack the user walks back
 // through is detalj → skjema → fane → out of the app.
 //
-// `tab` is one of list | add | search | more | stats. Vin and Vinyl in the bottom bar
+// `tab` is one of list | add | evening | more | stats. Vin and Vinyl in the bottom bar
 // are the list tab of each collection; "add" is a sub-view opened by the plus
 // button and carries `add: { ean, mode, term }` (a code to look up at once,
 // which mode to open in, or a search term to start from). "stats" is a sub-view
 // too, showing the collection named in `collection`.
 
 const HOME = { collection: "wine", tab: "list", detailId: null, form: null, add: null };
-const TABS = new Set(["list", "add", "search", "more", "stats"]);
+// "search" is gone (Kveld took its place in the bottom bar); a history entry that still
+// names it falls back to the list in restore().
+const TABS = new Set(["list", "add", "evening", "more", "stats"]);
 
 /** A history entry written by an older version may name a tab that is gone. */
 function restore(saved) {

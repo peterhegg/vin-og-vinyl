@@ -202,6 +202,8 @@ export function createRecord(partial = {}) {
     // User fields
     myRating: clampRating(partial.myRating), // 1–10
     myNotes: safeText(partial.myNotes),
+    // How lively the record is for "Planlegg kvelden": 1 (calm) to 5 (party), or null = unset.
+    energy: safeNumber(partial.energy, { min: 1, max: 5, integer: true }),
 
     // Purchase
     purchasePriceNOK: safeNumber(partial.purchasePriceNOK, { min: 0, max: 1e9 }),

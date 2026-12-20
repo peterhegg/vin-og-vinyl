@@ -5,6 +5,7 @@ import { formatDate, formatKr } from "../../shared/format.js";
 import DetailActions from "../../shared/components/DetailActions.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import Facts from "../../shared/components/Facts.jsx";
+import StoreLinks from "../../shared/components/StoreLinks.jsx";
 import PhotoGallery from "../../shared/components/PhotoGallery.jsx";
 import RatingSheet from "../../shared/components/RatingSheet.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
@@ -99,6 +100,17 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, 
           </div>
           {record.myNotes ? <p className="pre-wrap">{record.myNotes}</p> : <p className="soft">Ingen notat ennå.</p>}
         </section>
+
+        {record.status === RECORD_STATUS.WISH && (
+          <section className="sec" aria-labelledby="shops-title">
+            <div className="sec-head">
+              <h2 id="shops-title" className="t-name">
+                Finn i butikk
+              </h2>
+            </div>
+            <StoreLinks record={record} />
+          </section>
+        )}
 
         {record.pressingNote && (
           <section className="sec" aria-labelledby="pressing-title">

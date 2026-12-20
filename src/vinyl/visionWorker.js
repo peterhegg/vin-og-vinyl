@@ -3,6 +3,7 @@
 // limits the spend on the owner's Anthropic key.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { failure } from "../shared/anthropicFailure.js";
 
 const DEFAULT_MODEL = "claude-opus-5-5";
 export const MAX_PHOTOS = 3;
@@ -70,7 +71,7 @@ export async function readPhotos(images, env) {
       ],
     });
   } catch (e) {
-    return failure(e);
+    return failure(e, "vision");
   }
 
   if (response.stop_reason === "refusal") return { status: 502, body: { error: "vision_refused" } };
@@ -88,20 +89,6 @@ export async function readPhotos(images, env) {
   return { status: 200, body: { record } };
 }
 
-function failure(e) {
-  console.log(
-    JSON.stringify({ upstreamFailure: "anthropic", status: e?.status ?? null, message: String(e?.message).slice(0, 200) })
-  );
-  const answer = (status, error) => ({ status, body: { error } });
-  if (e instanceof Anthropic.APIConnectionTimeoutError) return answer(502, "upstream_timeout");
-  if (/credit balance/i.test(e?.message)) return answer(502, "vision_no_credit");
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-    return answer(502, "vision_auth");
-  }
-  if (e instanceof Anthropic.RateLimitError) return answer(429, "upstream_rate_limited");
-  return answer(502, "upstream_error");
-}
-
 /**
  * Durable Object that counts lookups per UTC day and month. One instance for the
  * whole Worker, so the count is exact, unlike the per-location rate limiters.
@@ -112,12 +99,14 @@ export class VisionBudget {
   }
 
   async fetch(request) {
-    const { daily, monthly } = await request.json();
+    const { daily, monthly, peek } = await request.json();
     const today = new Date().toISOString().slice(0, 10);
     const month = today.slice(0, 7);
     const saved = (await this.storage.get("used")) || {};
     const day = saved.today === today ? saved.day : 0;
     const inMonth = saved.month === month ? saved.inMonth : 0;
+    // A look at what is left changes nothing and counts nothing.
+    if (peek) return Response.json({ left: Math.max(0, Math.min(daily - day, monthly - inMonth)), daily });
     if (day >= daily) return Response.json({ over: "day" });
     if (inMonth >= monthly) return Response.json({ over: "month" });
     await this.storage.put("used", { today, month, day: day + 1, inMonth: inMonth + 1 });
@@ -127,15 +116,32 @@ export class VisionBudget {
 
 const limit = (value, fallback) => (/^\d{1,5}$/.test(value) ? Number(value) : fallback);
 
-/** Takes one lookup from the budget: null when allowed, else "day" or "month". */
-export async function takeFromBudget(env) {
-  const budget = env.VISION_BUDGET.get(env.VISION_BUDGET.idFromName("all"));
+/**
+ * Takes one call from a budget: null when allowed, else "day" or "month". Each
+ * `name` is its own Durable Object, so the photo lookup ("all") and the evening
+ * plan ("evening") count apart.
+ */
+export async function takeFromBudget(
+  env,
+  name = "all",
+  limits = { daily: limit(env.VISION_DAILY_LIMIT, 20), monthly: limit(env.VISION_MONTHLY_LIMIT, 150) }
+) {
+  const budget = env.VISION_BUDGET.get(env.VISION_BUDGET.idFromName(name));
   const res = await budget.fetch("https://budget/take", {
     method: "POST",
-    body: JSON.stringify({
-      daily: limit(env.VISION_DAILY_LIMIT, 20),
-      monthly: limit(env.VISION_MONTHLY_LIMIT, 150),
-    }),
+    body: JSON.stringify({ daily: limits.daily, monthly: limits.monthly }),
   });
   return (await res.json()).over;
+}
+
+export const budgetLimit = limit;
+
+/** How many calls are left today (and the daily cap), without counting one. */
+export async function peekBudget(env, name, limits) {
+  const budget = env.VISION_BUDGET.get(env.VISION_BUDGET.idFromName(name));
+  const res = await budget.fetch("https://budget/take", {
+    method: "POST",
+    body: JSON.stringify({ daily: limits.daily, monthly: limits.monthly, peek: true }),
+  });
+  return res.json();
 }

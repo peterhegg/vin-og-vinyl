@@ -6,7 +6,9 @@ import BackupReminder from "./shared/components/BackupReminder.jsx";
 import BottomNav from "./shared/components/BottomNav.jsx";
 import Icon from "./shared/components/Icon.jsx";
 import MoreScreen from "./shared/components/MoreScreen.jsx";
-import SearchScreen from "./shared/components/SearchScreen.jsx";
+import EveningScreen from "./evening/EveningScreen.jsx";
+import { useEveningPhase } from "./evening/session.js";
+import { ADD_MODE } from "./shared/preferences.js";
 import StatsScreen from "./shared/components/StatsScreen.jsx";
 import UpdatePrompt from "./shared/components/UpdatePrompt.jsx";
 import { useRecordDB } from "./vinyl/useRecordDB.js";
@@ -34,7 +36,7 @@ function watchForUpdates(registration) {
 }
 
 // App shell (ADR-2). Four main screens share the bottom navigation: the two
-// collections, search across both, and "Mer". Detail, form and add screens
+// collections, "Kveld" (the evening planner) and "Mer". Detail, form and add screens
 // take over the whole shell with their own top bar and action bar.
 export default function App() {
   const wineDB = useWineDB();
@@ -66,8 +68,6 @@ export default function App() {
   // a detail screen or another tab.
   const [wineFilters, setWineFilters] = useState(WINE_FILTER_DEFAULTS);
   const [recordFilters, setRecordFilters] = useState(RECORD_FILTER_DEFAULTS);
-  const [query, setQuery] = useState({ term: "", ean: null });
-  const [scanOnSearch, setScanOnSearch] = useState(false);
 
   // Installs that already hold data may never write again, so ask for persistent
   // storage as soon as there is something to protect, not only on the next save.
@@ -78,7 +78,8 @@ export default function App() {
 
   const inEntry = Boolean(nav.detailId || nav.form) || nav.tab === "add";
   const inStats = !inEntry && nav.tab === "stats";
-  const inSubview = inEntry || inStats;
+  const eveningPhase = useEveningPhase();
+  const inSubview = inEntry || inStats || (nav.tab === "evening" && eveningPhase !== "start");
   const inCollection = inEntry || nav.tab === "list";
   // Statistics keeps its place, so a visit to a wine listed there comes back to it.
   useScrollMemory(
@@ -123,10 +124,9 @@ export default function App() {
     onOpenForm: openForm,
     onRememberAdd: rememberAdd,
     onLeaveAdd: leaveAdd,
-    onScan: () => {
-      setScanOnSearch(true);
-      setTab("search");
-    },
+    // The scan button in a list head opens "Legg til" with the camera, which already says
+    // "Du har fra før" when the code is in the collection.
+    onScan: () => openAdd(nav.collection, { mode: ADD_MODE.BARCODE }),
     onImport: () => setTab("more"),
     onStats: openStats,
     onBack: back,
@@ -171,17 +171,12 @@ export default function App() {
         ) : !inCollection && nav.tab === "more" ? (
           <MoreScreen wineDB={wineDB} recordDB={recordDB} onStats={openStats} />
         ) : !inCollection ? (
-          <SearchScreen
-            wines={wineDB.wines}
-            records={recordDB.records}
-            ready={!wineDB.loading && !recordDB.loading}
-            query={query}
-            onQuery={setQuery}
-            startScanning={scanOnSearch}
-            onScanStarted={() => setScanOnSearch(false)}
+          <EveningScreen
+            wineDB={wineDB}
+            recordDB={recordDB}
+            online={online}
             onOpenWine={(id) => openDetail(id, "wine")}
             onOpenRecord={(id) => openDetail(id, "vinyl")}
-            onAdd={openAdd}
           />
         ) : nav.collection === "vinyl" ? (
           <VinylScreen

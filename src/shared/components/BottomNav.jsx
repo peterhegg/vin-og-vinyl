@@ -3,9 +3,9 @@ import Icon from "./Icon.jsx";
 import Sheet from "./Sheet.jsx";
 
 /**
- * Bottom navigation: the two collections, add in the middle, search and more.
- * The plus adds to the collection on screen; from Søk and Mer, where neither
- * is, it asks which one.
+ * Bottom navigation: the two collections, add in the middle, Kveld and more.
+ * The plus adds to the collection on screen; from Kveld and Mer, where neither
+ * is, it asks which one. Search lives in the lists and in "Legg til".
  */
 export default function BottomNav({ nav, onCollection, onTab, onAdd }) {
   const [choosing, setChoosing] = useState(false);
@@ -39,7 +39,7 @@ export default function BottomNav({ nav, onCollection, onTab, onAdd }) {
         >
           <Icon name="plus" />
         </button>
-        {item("Søk", "search", nav.tab === "search", () => onTab("search"))}
+        {item("Kveld", "moon", nav.tab === "evening", () => onTab("evening"))}
         {item("Mer", "more", nav.tab === "more", () => onTab("more"))}
       </nav>
 

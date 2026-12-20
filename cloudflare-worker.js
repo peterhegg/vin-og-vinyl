@@ -19,8 +19,11 @@
  *   VISION_LOOKUP      "on" enables POST /vision/record, if the key is set too
  *   VISION_DAILY_LIMIT, VISION_MONTHLY_LIMIT  hard caps on paid lookups (20 and 150)
  *   VISION_MODEL       Claude model for the lookup (default claude-opus-5-5)
+ *   EVENING_AI         "on" enables POST /evening/plan ("Forbedre med AI"), if the key is set too
+ *   EVENING_DAILY_LIMIT, EVENING_MONTHLY_LIMIT  hard caps on paid plans (10 and 40), counted apart
+ *   EVENING_MODEL      Claude model for the plan (default claude-opus-5-5)
  *
- * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH, RL_VISION — per-IP
+ * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH, RL_VISION, RL_EVENING — per-IP
  * budgets. With the VISION_BUDGET Durable Object (the caps above) they are what limits
  * what a holder of the public CLIENT_TOKEN can spend of the upstream keys.
  *
@@ -36,7 +39,8 @@
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
  *   GET /discogs/cover/<id>         → the release's cover art as image bytes
  *   GET /discogs/image?u=<url>      → one image from Discogs' CDN (allowlisted hosts only)
- *   GET /features                   → { vision: boolean }
+ *   GET /features                   → { vision: boolean, eveningAi: boolean }
+ *   POST /evening/plan              → the app's plan request → { plan }
  *   POST /vision/record             → { images: [base64 JPEG, …] } → { record }
  *
  * Security notes for the Discogs routes:
@@ -57,7 +61,8 @@
 import { isEan, projectRelease, projectSearchHit, projectVersions, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
 import { fetchProductFacts } from "./src/wine/productPage.js";
-import { MAX_BODY_BYTES, photosFrom, readPhotos, takeFromBudget } from "./src/vinyl/visionWorker.js";
+import { MAX_BODY_BYTES, photosFrom, readPhotos, takeFromBudget, budgetLimit, peekBudget } from "./src/vinyl/visionWorker.js";
+import { MAX_BODY_BYTES as EVENING_MAX_BYTES, eveningFrom, improvePlan } from "./src/evening/eveningWorker.js";
 
 export { VisionBudget } from "./src/vinyl/visionWorker.js";
 
@@ -84,7 +89,7 @@ const IMAGE_TIMEOUT_MS = 12000;
 // every route that spends an upstream key (cover lookups included), `img` the
 // token-free /discogs/image, and `auth` requests that never got past the token gate —
 // without that one, a flood of bad tokens would cost nothing.
-const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH", vision: "RL_VISION" };
+const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH", vision: "RL_VISION", evening: "RL_EVENING" };
 
 // Vinmonopolet search: how many hits to ask for and pass on, and the shape a product id
 // must have to be forwarded (the app builds a vinmonopolet.no link from it).
@@ -425,6 +430,46 @@ async function visionRecord(request, env, ip, cors) {
   return json(body, status, cors);
 }
 
+// ---------------------------------------------------------------- evening plan
+
+const eveningLimits = (env) => ({
+  daily: budgetLimit(env.EVENING_DAILY_LIMIT, 10),
+  monthly: budgetLimit(env.EVENING_MONTHLY_LIMIT, 40),
+});
+
+const eveningOn = (env) =>
+  env.EVENING_AI === "on" && Boolean(env.ANTHROPIC_API_KEY) && Boolean(env.VISION_BUDGET);
+
+/** Same order as the photo lookup: everything refusable is refused before anything is counted or paid. */
+async function eveningPlan(request, env, ip, cors) {
+  const allowed = allowedOrigins(env);
+  if (allowed.length && !allowed.includes(request.headers.get("Origin"))) {
+    return json({ error: "origin_rejected" }, 403, cors);
+  }
+  if (!eveningOn(env)) return json({ error: "evening_off" }, 501, cors);
+  if (await overRateLimit(env, ip, "evening")) return json({ error: "rate_limited" }, 429, cors);
+
+  const declared = parseInt(request.headers.get("Content-Length") || "", 10);
+  if (declared > EVENING_MAX_BYTES) return json({ error: "invalid_request" }, 400, cors);
+  const raw = await request.text().catch(() => null);
+  if (raw == null || raw.length > EVENING_MAX_BYTES) return json({ error: "invalid_request" }, 400, cors);
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    /* falls through to invalid_request */
+  }
+  const evening = eveningFrom(parsed);
+  if (!evening) return json({ error: "invalid_request" }, 400, cors);
+
+  // A budget that cannot be read throws, and nothing is spent. Its own counters ("evening").
+  const over = await takeFromBudget(env, "evening", eveningLimits(env));
+  if (over) return json({ error: over === "day" ? "evening_daily_limit" : "evening_monthly_limit" }, 429, cors);
+
+  const { status, body } = await improvePlan(evening, env);
+  return json(body, status, cors);
+}
+
 // ---------------------------------------------------------------- routing
 
 /**
@@ -439,6 +484,7 @@ function matchRoute(pathname) {
   const prev2 = seg.at(-3) || "";
 
   if (prev === "vision") return last === "record" ? { name: "vision_record" } : null;
+  if (prev === "evening") return last === "plan" ? { name: "evening_plan" } : null;
   if (last === "features") return { name: "features" };
 
   if (prev === "discogs") {
@@ -483,7 +529,7 @@ async function handle(request, env, ctx, cors) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const url = new URL(request.url);
   const route = matchRoute(url.pathname);
-  const method = route?.name === "vision_record" ? "POST" : "GET";
+  const method = route?.name === "vision_record" || route?.name === "evening_plan" ? "POST" : "GET";
   if (request.method !== method) return json({ error: "method_not_allowed" }, 405, cors);
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -499,8 +545,21 @@ async function handle(request, env, ctx, cors) {
   }
 
   if (!route) return json({ error: "not_found" }, 404, cors);
-  if (route.name === "features") return json({ vision: visionOn(env) }, 200, cors, { "Cache-Control": "no-store" });
+  if (route.name === "features") {
+    const eveningAi = eveningOn(env);
+    // Plans left today, so the sheet can say it. A budget that cannot be read only hides the number.
+    const left = eveningAi
+      ? await peekBudget(env, "evening", eveningLimits(env)).catch(() => null)
+      : null;
+    return json(
+      { vision: visionOn(env), eveningAi, ...(left ? { eveningLeft: left.left, eveningDaily: left.daily } : {}) },
+      200,
+      cors,
+      { "Cache-Control": "no-store" }
+    );
+  }
   if (route.name === "vision_record") return visionRecord(request, env, ip, cors);
+  if (route.name === "evening_plan") return eveningPlan(request, env, ip, cors);
 
   const isDiscogs = route.name.startsWith("discogs_");
   // The image route only touches the CDN, which needs no token.

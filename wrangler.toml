@@ -17,6 +17,12 @@ VISION_LOOKUP = "on"
 VISION_DAILY_LIMIT = "20"
 VISION_MONTHLY_LIMIT = "150"
 VISION_MODEL = "claude-opus-5-5"
+# "Forbedre med AI" on the evening plan (POST /evening/plan). Same key as the photo
+# lookup, but its own caps: 10 plans a day and 40 a month, counted apart.
+EVENING_AI = "on"
+EVENING_DAILY_LIMIT = "10"
+EVENING_MONTHLY_LIMIT = "40"
+EVENING_MODEL = "claude-opus-5-5"
 
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put VINMONOPOLET_KEY
@@ -61,6 +67,12 @@ simple = { limit = 30, period = 60 }
 name = "RL_VISION"
 namespace_id = "8104"
 simple = { limit = 5, period = 60 }
+
+# Paid evening plans, on top of the daily and monthly caps.
+[[ratelimits]]
+name = "RL_EVENING"
+namespace_id = "8105"
+simple = { limit = 3, period = 60 }
 
 # Requests rejected at the token gate.
 [[ratelimits]]
