@@ -1,0 +1,151 @@
+/* Design tokens for the three directions (docs/analysis/B-design.md, ch. 12.7).
+   Every mock screen is a .mk element with data-dir (a | b | c) and
+   data-collection (wine | vinyl | none). Components in mockup.css read only
+   these tokens, so a direction is nothing more than this file. */
+
+.mk {
+  /* Type scale: eight Material 3 styles, sizes unchanged (ch. 12.5). */
+  --fs-num: 2rem;        --lh-num: 2.5rem;      /* Headline Large  */
+  --fs-screen: 1.5rem;   --lh-screen: 2rem;     /* Headline Small  */
+  --fs-title: 1.375rem;  --lh-title: 1.75rem;   /* Title Large     */
+  --fs-body: 1rem;       --lh-body: 1.5rem;     /* Title Medium / Body Large */
+  --fs-meta: 0.875rem;   --lh-meta: 1.25rem;    /* Body Medium / Label Large */
+  --fs-small: 0.75rem;   --lh-small: 1rem;      /* Label Medium    */
+
+  --tap: 48px;
+  --gutter: 16px;
+
+  /* Wine type dots. Always shown next to the type name, never alone. */
+  --dot-red: #8e2a3b;
+  --dot-white: #c9b458;
+  --dot-sparkling: #b9a77c;
+  --dot-rose: #dd8f9c;
+}
+
+/* ---------- B · Light "Etikett" ---------- */
+.mk[data-dir="b"] {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f1eee8;
+  --line: #e4dfd6;
+  --field-border: #8a8178;
+  --text: #1c1a18;
+  --text-soft: #655f58;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --success: #1e6b3a;
+
+  --font-ui: "Google Sans Flex", Roboto, system-ui, sans-serif;
+  --font-name: "Lora", Georgia, "Times New Roman", serif;
+
+  --btn-radius: 8px;
+  --chip-radius: 8px;
+  --field-radius: 8px;
+  --search-radius: 8px;
+  --thumb-radius: 3px;
+  --cover: 64px;
+
+  --row-bg: var(--surface);
+  --nav-bg: var(--surface);
+  --sheet-bg: var(--surface);
+  --field-bg: var(--surface);
+  --topbar-bg: var(--bg);
+  --topbar-fg: var(--text);
+  --btn-bg: var(--accent);
+  --btn-fg: var(--on-accent);
+  --nav-active: var(--accent);
+  --rating-bg: transparent;
+  --rating-fg: var(--text);
+  --rating-border: var(--field-border);
+  --scrim: rgba(28, 26, 24, 0.5);
+}
+.mk[data-dir="b"][data-collection="wine"]  { --accent: #7a1f3d; --on-accent: #ffffff; --accent-tint: #f3e3e8; --on-tint: #1c1a18; }
+.mk[data-dir="b"][data-collection="vinyl"] { --accent: #0f5c63; --on-accent: #ffffff; --accent-tint: #dcedee; --on-tint: #1c1a18; }
+.mk[data-dir="b"][data-collection="none"]  { --accent: #1c1a18; --on-accent: #ffffff; --accent-tint: #f1eee8; --on-tint: #1c1a18; }
+
+/* ---------- A · Dark "Hi-fi" ---------- */
+.mk[data-dir="a"] {
+  --bg: #0f0f10;
+  --surface: #1a1a1c;
+  --surface-2: #262629;
+  --line: #3a3a3f;
+  --field-border: #8a8a92;
+  --text: #f5f2ec;
+  --text-soft: #a8a49e;
+  --danger: #ff8a70;
+  --on-danger: #0f0f10;
+  --success: #7fd1a0;
+
+  --font-ui: "Google Sans Flex", Roboto, system-ui, sans-serif;
+  --font-name: var(--font-ui);
+
+  --btn-radius: 999px;
+  --chip-radius: 999px;
+  --field-radius: 12px;
+  --search-radius: 999px;
+  --thumb-radius: 2px;
+  --cover: 56px;
+
+  --row-bg: transparent;
+  --nav-bg: var(--surface);
+  --sheet-bg: var(--surface);
+  --field-bg: transparent;
+  --topbar-bg: var(--bg);
+  --topbar-fg: var(--text);
+  --btn-bg: var(--text);
+  --btn-fg: var(--bg);
+  --nav-active: var(--accent);
+  --rating-bg: transparent;
+  --rating-fg: var(--text);
+  --rating-border: var(--field-border);
+  --scrim: rgba(0, 0, 0, 0.62);
+
+  --dot-red: #c9566a;
+  --dot-white: #d8c56a;
+  --dot-sparkling: #cdbb8e;
+  --dot-rose: #e9a3ae;
+}
+.mk[data-dir="a"][data-collection="wine"]  { --accent: #e39aa6; --on-accent: #0f0f10; --accent-tint: #3a2529; --on-tint: #f5f2ec; }
+.mk[data-dir="a"][data-collection="vinyl"] { --accent: #8ec1d6; --on-accent: #0f0f10; --accent-tint: #22323a; --on-tint: #f5f2ec; }
+.mk[data-dir="a"][data-collection="none"]  { --accent: #f5f2ec; --on-accent: #0f0f10; --accent-tint: #262629; --on-tint: #f5f2ec; }
+
+/* ---------- C · Colourful "Platebar" ---------- */
+.mk[data-dir="c"] {
+  --bg: #f7f3ed;
+  --surface: #ffffff;
+  --surface-2: #efe9df;
+  --line: #e3dcd0;
+  --field-border: #857e76;
+  --text: #1a1a1a;
+  --text-soft: #5f5a55;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --success: #1e6b3a;
+
+  --font-ui: "Lexend Deca", Roboto, system-ui, sans-serif;
+  --font-name: var(--font-ui);
+
+  --btn-radius: 999px;
+  --chip-radius: 999px;
+  --field-radius: 12px;
+  --search-radius: 999px;
+  --thumb-radius: 6px;
+  --cover: 64px;
+
+  --row-bg: var(--surface);
+  --nav-bg: var(--surface);
+  --sheet-bg: var(--surface);
+  --field-bg: var(--surface);
+  --topbar-bg: var(--accent);
+  --topbar-fg: var(--on-accent);
+  --btn-bg: #1a1a1a;
+  --btn-fg: #ffffff;
+  --nav-active: var(--text);
+  --rating-bg: #f5c400;
+  --rating-fg: #1a1a1a;
+  --rating-border: transparent;
+  --scrim: rgba(26, 26, 26, 0.5);
+}
+.mk[data-dir="c"][data-collection="wine"]  { --accent: #a31d3a; --on-accent: #ffffff; --on-accent-soft: #f0d9de; --accent-tint: #f6e1e6; --on-tint: #1a1a1a; }
+.mk[data-dir="c"][data-collection="vinyl"] { --accent: #185e68; --on-accent: #ffffff; --on-accent-soft: #ddebed; --accent-tint: #dcebed; --on-tint: #1a1a1a; }
+.mk[data-dir="c"][data-collection="none"]  { --accent: #1a1a1a; --on-accent: #ffffff; --on-accent-soft: #e3dcd0; --accent-tint: #efe9df; --on-tint: #1a1a1a; --topbar-bg: var(--bg); --topbar-fg: var(--text); }

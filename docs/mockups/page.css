@@ -1,0 +1,107 @@
+/* Page chrome around the mock frames. Neutral on purpose: the three
+   directions carry their own colours. Layout: one section per screen, the
+   three directions side by side, or a sideways snap scroller when narrow. */
+:root {
+  --pg-bg: #f3f2f0;
+  --pg-surface: #ffffff;
+  --pg-text: #1b1b1c;
+  --pg-soft: #5c5b59;
+  --pg-line: #d8d6d2;
+  --pg-strong: #1b1b1c;
+  --pg-on-strong: #ffffff;
+  --pg-font: "Google Sans Flex", Roboto, system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pg-bg: #161617;
+    --pg-surface: #222224;
+    --pg-text: #f1efeb;
+    --pg-soft: #a9a7a2;
+    --pg-line: #3b3b3e;
+    --pg-strong: #f1efeb;
+    --pg-on-strong: #161617;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --pg-bg: #161617;
+  --pg-surface: #222224;
+  --pg-text: #f1efeb;
+  --pg-soft: #a9a7a2;
+  --pg-line: #3b3b3e;
+  --pg-strong: #f1efeb;
+  --pg-on-strong: #161617;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  font-family: var(--pg-font);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.pg-wrap { max-width: 1176px; margin: 0 auto; padding: 0 16px; }
+.pg-head { padding-top: 28px; padding-bottom: 16px; }
+.pg-head h1 { margin: 0 0 8px; font-size: 1.75rem; line-height: 2.25rem; font-weight: 600; text-wrap: balance; }
+.pg-head p { margin: 0; max-width: 62ch; color: var(--pg-soft); }
+
+.pg-dirs { margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.pg-dirs div { border-top: 2px solid var(--pg-text); padding-top: 10px; }
+.pg-dirs dt { font-weight: 600; }
+.pg-dirs dd { margin: 2px 0 0; color: var(--pg-soft); font-size: 0.875rem; line-height: 1.25rem; }
+
+.pg-bar { position: sticky; top: 0; z-index: 5; background: var(--pg-bg); border-bottom: 1px solid var(--pg-line); }
+.pg-bar-inner { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+.pg-tabs { display: none; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--pg-soft); border-radius: 8px; overflow: hidden; }
+.pg-tabs button { height: 44px; border: 0; border-left: 1px solid var(--pg-soft); background: transparent; color: var(--pg-text); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.pg-tabs button:first-child { border-left: 0; }
+.pg-tabs button[aria-pressed="true"] { background: var(--pg-strong); color: var(--pg-on-strong); }
+.pg-jump { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.pg-jump::-webkit-scrollbar { display: none; }
+.pg-jump button { flex: none; height: 36px; padding: 0 12px; border: 1px solid var(--pg-line); border-radius: 8px; background: var(--pg-surface); color: var(--pg-text); font: inherit; font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+.pg-tabs button:focus-visible, .pg-jump button:focus-visible, .rail:focus-visible { outline: 2px solid var(--pg-text); outline-offset: 2px; }
+
+.scr { padding: 32px 0 8px; scroll-margin-top: 64px; }
+.scr-head { margin-bottom: 12px; }
+.scr-head h2 { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; }
+.scr-head p { margin: 2px 0 0; color: var(--pg-soft); font-size: 0.875rem; line-height: 1.25rem; max-width: 62ch; }
+
+.rail { display: flex; gap: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; min-width: 0; padding: 0 16px; }
+.rail::-webkit-scrollbar { display: none; }
+.slide { flex: none; margin: 0; scroll-snap-align: center; min-width: 0; }
+.slide figcaption { font-size: 0.875rem; line-height: 1.25rem; padding: 0 0 8px; }
+.slide figcaption strong { font-weight: 600; }
+.slide figcaption span { color: var(--pg-soft); }
+.slide .mk { outline: 1px solid var(--pg-line); border-radius: 4px; }
+
+.pg-foot { padding-top: 32px; padding-bottom: 48px; color: var(--pg-soft); font-size: 0.875rem; line-height: 1.25rem; }
+.pg-foot p { margin: 0 0 8px; max-width: 62ch; }
+
+/* Wide: all three directions visible at once, no scroller needed. */
+@media (min-width: 1180px) {
+  .rail { justify-content: center; padding: 0; overflow: visible; }
+}
+/* Narrow: pick a direction in the bar, or swipe one screen sideways. */
+@media (max-width: 1179px) {
+  .pg-tabs { display: grid; }
+  .scr { scroll-margin-top: 116px; }
+}
+@media (max-width: 720px) {
+  .pg-dirs { grid-template-columns: 1fr; gap: 12px; }
+}
+/* Phone: the frame takes the full width, as the app would. */
+@media (max-width: 440px) {
+  .rail { gap: 0; padding: 0; }
+  .slide { width: 100vw; }
+  .slide figcaption { padding: 0 16px 8px; }
+  .slide .mk { width: 100%; outline: 0; border-radius: 0; border-top: 1px solid var(--pg-line); border-bottom: 1px solid var(--pg-line); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designretninger for Vin og vinyl</title>
+<meta name="claude:search" content="Mockups av en app for en privat samling av vin og vinylplater, vist i tre designretninger: lys, mørk og fargerik. Hver skjerm vises side om side i de tre retningene, og på mobil sveiper man sidelengs for å sammenligne. Skjermene dekker liste, detalj, vurdering, registrering med kamera, skjema, filter, søk, innstillinger, tom tilstand, feil og sletting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Lexend+Deca:wght@400;500;600&family=Lora:wght@600&display=swap">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="pg-wrap pg-head">
+  <h1>Tre designretninger for Vin og vinyl</h1>
+  <p>Samme app og samme innhold i tre drakter. Skjermene er tegnet i 360 × 800, som på en Android-telefon. Etiketter og plateomslag er tegnede plassholdere for dine egne bilder.</p>
+  <dl class="pg-dirs">
+    <div><dt>Lys · Etikett</dt><dd>Hvit bunn, serif på navn, én dempet farge per samling. Ligger nærmest det proffe vinapper gjør.</dd></div>
+    <div><dt>Mørk · Hi-fi</dt><dd>Samme oppbygging i mørk drakt, med lyse knapper. Kan også bli kveldsmodus for Lys.</dd></div>
+    <div><dt>Fargerik · Platebar</dt><dd>Fargeflate øverst med antallet som overskrift, svarte knapper og omslag i rutenett.</dd></div>
+  </dl>
+</header>
+<div class="pg-bar">
+  <div class="pg-wrap pg-bar-inner">
+    <div class="pg-tabs" id="dir-tabs" role="group" aria-label="Retning"></div>
+    <nav class="pg-jump" id="jump" aria-label="Skjermer"></nav>
+  </div>
+</div>
+<main id="screens"></main>
+<footer class="pg-wrap pg-foot">
+  <p>Grunnlaget står i docs/analysis/B-design.md: kapittel 10 (hva proffe apper gjør), 11 (trekk som ikke skal brukes) og 12 (farger, fonter og struktur).</p>
+  <p>Skriftene er Lora, Google Sans Flex og Lexend Deca, alle med fri lisens.</p>
+</footer>
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
