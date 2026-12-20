@@ -13,7 +13,8 @@ import TopBar from "./TopBar.jsx";
  * `children`.
  *
  * `add` is the screen's history state ({ ean, mode, term }), read once when it
- * opens. `onRemember(patch)` writes back to it.
+ * opens. `onRemember(patch)` writes back to it. A new scan replaces `ean` and
+ * clears `term`; a name search keeps `ean`.
  */
 export default function AddScreen({
   title,
@@ -60,7 +61,9 @@ export default function AddScreen({
     const q = term.trim();
     if (!q) return;
     rememberAddMode(ADD_MODE.SEARCH);
-    onRemember({ ean: null, term: q, mode: ADD_MODE.SEARCH });
+    // A scanned code stays: the name search is often how an unknown code gets
+    // its item (the collection shows it, with a way to drop it).
+    onRemember({ term: q, mode: ADD_MODE.SEARCH });
     onSubmit(q);
   };
   const closeScanner = () => setScan(null);

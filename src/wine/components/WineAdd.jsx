@@ -7,6 +7,7 @@ import { lookupWineBarcode } from "../openFoodFacts.js";
 import { winesByBarcode, wineForHit } from "../../shared/localMatch.js";
 import { formatNumber } from "../../shared/format.js";
 import AddScreen from "../../shared/components/AddScreen.jsx";
+import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
 import { searchErrorText } from "../../shared/searchErrors.js";
 
@@ -31,12 +32,17 @@ const OFF_FAILED = {
  * Vinmonopolet for text. Vinmonopolet's API has no barcode lookup (K-04), so a
  * scan goes: own wines → Open Food Facts (only the barcode is sent) → a new
  * wine with the code filled in, ready to be found by the next scan.
+ *
+ * A scanned code is kept through name searches (also on the way back from the
+ * form) and goes with whatever wine is added next, until "Fjern" or a new scan.
  */
 export default function WineAdd({ wines, add, online, onSelect, onManual, onOpenExisting, onRemember, onBack }) {
   const { results, loading, error, search, clear } = useVinmonopolet();
   const [term, setTerm] = useState(add?.term ?? "");
   // What the last lookup was: { kind: "text", term } or { kind: "scan", ean }.
   const [lookup, setLookup] = useState(null);
+  // The scanned code the next added wine gets. Outlives name searches.
+  const [ean, setEan] = useState(add?.ean ?? null);
   // Open Food Facts after a scan: loading | found | none | error.
   const [off, setOff] = useState(null);
   const offAbort = useRef(null);
@@ -69,19 +75,26 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
   };
 
   // Own wines first; only an unknown code is looked up outside the phone.
-  const handleBarcode = (ean) => {
+  const handleBarcode = (code) => {
     clear();
     offAbort.current?.abort();
     setOff(null);
-    setLookup({ kind: "scan", ean });
-    if (!winesByBarcode(wines, ean).length) lookupOff(ean);
+    setEan(code);
+    setLookup({ kind: "scan", ean: code });
+    if (!winesByBarcode(wines, code).length) lookupOff(code);
+  };
+
+  const removeEan = () => {
+    setEan(null);
+    onRemember({ ean: null });
   };
 
   // Opened with a code or a term (from the search tab, or on the way back from
   // the form): show that lookup again.
+  // A term means the name search came last (a scan clears it).
   useEffect(() => {
-    if (add?.ean) handleBarcode(add.ean);
-    else if (add?.term) searchText(add.term);
+    if (add?.term) searchText(add.term);
+    else if (add?.ean) handleBarcode(add.ean);
     // Read once, when the screen opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -104,12 +117,19 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
   }, [wines, lookup]);
 
   const scannedEan = lookup?.kind === "scan" ? lookup.ean : null;
+  // A code one of the user's wines already has is placed: it is not carried
+  // on to the next wine (the scan result shows that wine instead).
+  const carriedEan = useMemo(
+    () => (ean && !winesByBarcode(wines, ean).length ? ean : null),
+    [wines, ean]
+  );
 
   // Manual entry keeps what the user already typed or scanned (B-design tiltak 6, K-03).
   const manualInitial = () => {
     const initial = {};
     if (term.trim()) initial.name = term.trim();
-    if (scannedEan) initial.barcode = scannedEan;
+    const code = scannedEan || carriedEan;
+    if (code) initial.barcode = code;
     return initial;
   };
 
@@ -151,11 +171,19 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
           </p>
         )}
         {unknownCode && (
-          <button type="button" className="btn btn-primary btn-block" onClick={() => onManual(manualInitial())}>
-            Legg inn vinen selv
-          </button>
+          <>
+            <p className="hint">
+              Kjenner du navnet, søk på det over. Da lagres strekkoden på vinen du velger, og neste skann finner
+              den.
+            </p>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => onManual(manualInitial())}>
+              Legg inn vinen selv
+            </button>
+          </>
         )}
       </div>
+
+      {carriedEan && !scannedEan && <CarriedBarcode ean={carriedEan} item="vinen" onRemove={removeEan} />}
 
       {offProduct && (
         <section aria-label="Treff i Open Food Facts">
@@ -205,7 +233,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
               const owned = wineForHit(wines, r);
               return (
                 <li key={r.vinmonopoletId ?? i}>
-                  <button type="button" className="hit" onClick={() => onSelect(r)}>
+                  <button type="button" className="hit" onClick={() => onSelect(carriedEan ? { ...r, barcode: carriedEan } : r)}>
                     <span className="hit-text">
                       <span className="t-name">{r.name}</span>
                     </span>

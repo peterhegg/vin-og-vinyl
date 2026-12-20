@@ -4,6 +4,7 @@ import { filterAndSortRecords } from "../useRecordDB.js";
 import { RECORD_STATUS_LABEL, musicYear, recordLabel } from "../recordSchema.js";
 import { recordsByBarcode, recordForHit } from "../../shared/localMatch.js";
 import AddScreen from "../../shared/components/AddScreen.jsx";
+import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
 import { searchErrorText } from "../../shared/searchErrors.js";
 
@@ -19,6 +20,9 @@ const toItem = (r) => ({
 /**
  * Add a record. Looks in the user's own records first ("do I have this?"),
  * then Discogs. Discogs hits the user already has are marked.
+ *
+ * A scanned code is kept through name searches (also on the way back from the
+ * form) and goes with whatever record is added next, until "Fjern" or a new scan.
  */
 export default function RecordAdd({ records, add, online, onSelect, onManual, onOpenExisting, onRemember, onBack }) {
   const { results, loading, error, search, lookupByBarcode, getRelease, getCover, clear } = useDiscogs();
@@ -27,8 +31,16 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   const [pickingId, setPickingId] = useState(null);
   // What the last lookup was: { kind: "text", term } or { kind: "scan", ean }.
   const [lookup, setLookup] = useState(null);
+  // The scanned code the next added record gets. Outlives name searches.
+  const [ean, setEan] = useState(add?.ean ?? null);
 
   const scannedEan = lookup?.kind === "scan" ? lookup.ean : null;
+  // A code one of the user's records already has is placed: it is not carried
+  // on to the next record (the scan result shows that record instead).
+  const carriedEan = useMemo(
+    () => (ean && !recordsByBarcode(records, ean).length ? ean : null),
+    [records, ean]
+  );
 
   const searchText = (q) => {
     setNotFound(false);
@@ -37,20 +49,27 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   };
 
   // Own records first; only an unknown code costs a Discogs lookup.
-  const handleBarcode = async (ean) => {
+  const handleBarcode = async (code) => {
     setNotFound(false);
     clear();
-    setLookup({ kind: "scan", ean });
-    if (recordsByBarcode(records, ean).length) return;
-    const hits = await lookupByBarcode(ean);
+    setEan(code);
+    setLookup({ kind: "scan", ean: code });
+    if (recordsByBarcode(records, code).length) return;
+    const hits = await lookupByBarcode(code);
     if (!hits.length) setNotFound(true);
+  };
+
+  const removeEan = () => {
+    setEan(null);
+    onRemember({ ean: null });
   };
 
   // Opened with a code or a term (from the search tab, or on the way back from
   // the form): show that lookup again.
+  // A term means the name search came last (a scan clears it).
   useEffect(() => {
-    if (add?.ean) handleBarcode(add.ean);
-    else if (add?.term) searchText(add.term);
+    if (add?.term) searchText(add.term);
+    else if (add?.ean) handleBarcode(add.ean);
     // Read once, when the screen opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -71,9 +90,11 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       const release = (await getRelease(hit.id)) || hit;
       const mapped = mapReleaseToRecord(release) || mapReleaseToRecord(hit);
       if (!mapped) return;
-      // Keep the code the user actually scanned: Discogs only reports the
-      // release's first barcode, which may not be the one on this copy (K-02).
-      if (scannedEan) mapped.barcode = scannedEan;
+      // Keep the code the user actually scanned, also when the record was then
+      // found by name: Discogs only reports the release's first barcode, which
+      // may not be the one on this copy (K-02).
+      const code = scannedEan || carriedEan;
+      if (code) mapped.barcode = code;
       const cover = hit.hasImage ? await getCover(hit.id).catch(() => null) : null;
       onSelect({ record: mapped, cover });
     } finally {
@@ -101,7 +122,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
         initial.artist = q;
       }
     }
-    if (scannedEan) initial.barcode = scannedEan;
+    const code = scannedEan || carriedEan;
+    if (code) initial.barcode = code;
     return initial;
   };
 
@@ -141,11 +163,18 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
           </p>
         )}
         {unknownCode && (
-          <button type="button" className="btn btn-primary btn-block" onClick={() => onManual(manualInitial())}>
-            Legg inn plata selv
-          </button>
+          <>
+            <p className="hint">
+              Kjenner du plata, søk på artist eller tittel over. Da lagres strekkoden på plata du velger.
+            </p>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => onManual(manualInitial())}>
+              Legg inn plata selv
+            </button>
+          </>
         )}
       </div>
+
+      {carriedEan && !scannedEan && <CarriedBarcode ean={carriedEan} item="plata" onRemove={removeEan} />}
 
       {/* Own records first: it answers "do I have this?" even when the search fails. */}
       <LocalMatches heading="Du har fra før" items={local.map(toItem)} onOpen={onOpenExisting} />
