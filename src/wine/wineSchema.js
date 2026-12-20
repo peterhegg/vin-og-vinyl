@@ -9,6 +9,7 @@ import {
   safeCount,
   safeId,
   safeIsoDate,
+  changedAt,
 } from "../shared/sanitize.js";
 
 // Re-exported so existing imports of these helpers keep working.
@@ -75,10 +76,14 @@ export const WINE_TYPES = [
  * validated only in normalizeWine would still be reachable from the UI path.
  */
 export function createWine(partial = {}) {
+  const addedAt = safeIsoDate(partial.addedAt, new Date().toISOString());
   return {
     id: safeId(partial.id),
     status: partial.status === WINE_STATUS.WISH ? WINE_STATUS.WISH : WINE_STATUS.TASTED,
-    addedAt: safeIsoDate(partial.addedAt, new Date().toISOString()),
+    addedAt,
+    // Last change, for merging with another device (ADR-H2). Older entries have
+    // none and count as last changed when they were added.
+    updatedAt: changedAt(partial.updatedAt, addedAt),
     tastedAt: safeIsoDate(partial.tastedAt),
 
     // From Vinmonopolet or manual entry

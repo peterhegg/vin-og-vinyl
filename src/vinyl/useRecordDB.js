@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { openDB, reqToPromise, txDone, commitWrite, getStore, getStores, STORE } from "../shared/idb.js";
+import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
 import { makeThumbnail } from "../shared/image.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
+import { nextStamp, observeRows } from "../shared/syncMeta.js";
 import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
 import {
   createRecord,
@@ -24,7 +25,8 @@ const UNCHANGED = undefined;
  * canvas work is async and would let an open IndexedDB transaction auto-commit.
  */
 async function prepare(record, cover) {
-  const entry = createRecord(record);
+  // Every save is a change: it gets a fresh `updatedAt` (ADR-H2).
+  const entry = createRecord({ ...record, updatedAt: nextStamp() });
   if (cover === UNCHANGED) return { entry, coverOp: "skip" };
   if (cover === null) {
     entry.coverThumbBase64 = null;
@@ -39,30 +41,34 @@ async function prepare(record, cover) {
   return { entry, coverOp: "put", full };
 }
 
+/** A live record never has a tombstone, so any left for its id goes in the same transaction. */
 export async function dbPutRecord(record, cover = UNCHANGED) {
   const db = await openDB();
   const { entry, coverOp, full } = await prepare(record, cover);
 
-  if (coverOp === "skip") {
-    await commitWrite(getStore(db, STORE.RECORDS, "readwrite"), (store) => store.put(entry));
-    return entry;
-  }
-
-  const { tx, stores } = getStores(db, [STORE.RECORDS, STORE.COVERS], "readwrite");
-  stores[STORE.RECORDS].put(entry);
-  if (coverOp === "put") stores[STORE.COVERS].put({ id: entry.id, full });
-  else stores[STORE.COVERS].delete(entry.id);
-  await txDone(tx);
+  const names = coverOp === "skip"
+    ? [STORE.RECORDS, STORE.TOMBSTONES]
+    : [STORE.RECORDS, STORE.COVERS, STORE.TOMBSTONES];
+  await commitStores(db, names, (s) => {
+    s[STORE.RECORDS].put(entry);
+    s[STORE.TOMBSTONES].delete(["record", entry.id]);
+    if (coverOp === "put") s[STORE.COVERS].put({ id: entry.id, full });
+    else if (coverOp === "delete") s[STORE.COVERS].delete(entry.id);
+  });
   return entry;
 }
 
-/** Record and cover go away together, in one transaction. */
+/**
+ * Record and cover go away together, in one transaction, and a tombstone stays
+ * so another device learns it was deleted.
+ */
 export async function dbDeleteRecord(id) {
   const db = await openDB();
-  const { tx, stores } = getStores(db, [STORE.RECORDS, STORE.COVERS], "readwrite");
-  stores[STORE.RECORDS].delete(id);
-  stores[STORE.COVERS].delete(id);
-  await txDone(tx);
+  await commitStores(db, [STORE.RECORDS, STORE.COVERS, STORE.TOMBSTONES], (s) => {
+    s[STORE.RECORDS].delete(id);
+    s[STORE.COVERS].delete(id);
+    s[STORE.TOMBSTONES].put(tombstone("record", id, nextStamp()));
+  });
 }
 
 export async function dbGetRecord(id) {
@@ -195,7 +201,9 @@ export function useRecordDB() {
     try {
       // An import writes behind the hook's back, so a reload cannot trust the cache.
       coverCache.current.clear();
-      setRecords(await dbGetAllRecords());
+      const all = await dbGetAllRecords();
+      observeRows(all);
+      setRecords(all);
       setError(null);
     } catch (e) {
       setError(e);

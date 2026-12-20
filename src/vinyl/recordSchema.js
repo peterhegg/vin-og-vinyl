@@ -13,6 +13,7 @@ import {
   safeCount,
   safeId,
   safeIsoDate,
+  changedAt,
 } from "../shared/sanitize.js";
 
 export const RECORD_STATUS = {
@@ -98,10 +99,14 @@ function grade(v) {
  * the separate `covers` store and is never a field on the record (ADR-4).
  */
 export function createRecord(partial = {}) {
+  const addedAt = safeIsoDate(partial.addedAt, new Date().toISOString());
   return {
     id: safeId(partial.id),
     status: partial.status === RECORD_STATUS.WISH ? RECORD_STATUS.WISH : RECORD_STATUS.OWNED,
-    addedAt: safeIsoDate(partial.addedAt, new Date().toISOString()),
+    addedAt,
+    // Last change, for merging with another device (ADR-H2). Older entries have
+    // none and count as last changed when they were added.
+    updatedAt: changedAt(partial.updatedAt, addedAt),
     acquiredAt: safeIsoDate(partial.acquiredAt),
 
     // From Discogs or manual entry

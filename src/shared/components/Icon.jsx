@@ -166,6 +166,15 @@ const PATHS = {
       <path d="M11 18h2" />
     </>
   ),
+  // Android's share mark: the app is Android-first.
+  share: (
+    <>
+      <circle cx="17.5" cy="5.5" r="2.5" />
+      <circle cx="6.5" cy="12" r="2.5" />
+      <circle cx="17.5" cy="18.5" r="2.5" />
+      <path d="M8.7 10.75l6.6-4M8.7 13.25l6.6 4" />
+    </>
+  ),
   refresh: (
     <>
       <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

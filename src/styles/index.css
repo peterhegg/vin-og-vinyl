@@ -621,6 +621,9 @@ button.stat:focus-visible { outline-offset: -2px; }
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .facts dt { flex: none; color: var(--text-soft); font-size: var(--fs-meta); line-height: var(--lh-body); }
 .facts dd { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+/* Inside a panel, which already holds the side margins. */
+.facts-flush { margin: 0; }
+.facts-flush dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .menu { border-top: 1px solid var(--line); background: var(--surface); }
 .menu-row {

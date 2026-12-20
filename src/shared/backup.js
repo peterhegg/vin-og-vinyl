@@ -7,18 +7,30 @@
 //     "app": "vin-og-vinyl",
 //     "version": 2,
 //     "exportedAt": "2026-09-08T12:00:00.000Z",
-//     "wines":   [ /* as in v1 */ ],
-//     "records": [ /* with coverImageBase64 joined in from the covers store */ ]
+//     "deviceId": "…",                 optional, which install wrote the file
+//     "wines":   [ /* as in v1, plus optional updatedAt */ ],
+//     "records": [ /* with coverImageBase64 joined in from the covers store */ ],
+//     "tombstones": [ { "collection": "wine", "id": "…", "deletedAt": "…" } ]   optional
 //   }
+//
+// `deviceId`, `updatedAt` and `tombstones` came with merging between devices
+// (ADR-H2). They are optional additions to version 2, not a version 3: an older
+// app reads the file as before and skips what it does not know, while it would
+// refuse a higher version outright.
+//
+// What leaves the phone is the two collections and their tombstones, nothing else.
+// Tokens and preferences live in localStorage and are never read here.
 //
 // It sits in shared/ even though it imports both schemas: a backup spans the whole
 // app by definition, so there is no collection-neutral place for it. The shared
 // *components* rule (ADR-5) is untouched — nothing here renders.
 
-import { openDB, reqToPromise, txDone, getStore, getStores, STORE } from "./idb.js";
-import { safeImageDataUrl } from "./sanitize.js";
+import { openDB, reqToPromise, commitStores, getStore, getStores, STORE, tombstone } from "./idb.js";
+import { safeImageDataUrl, safeStamp } from "./sanitize.js";
 import { makeThumbnail } from "./image.js";
-import { markExported, requestPersistentStorage } from "./backupStatus.js";
+import { markExported, markCollectionChanged, requestPersistentStorage } from "./backupStatus.js";
+import { getDeviceId, observeStamp } from "./syncMeta.js";
+import { COLLECTIONS, changedAtOf, planMerge, planRestore, planWrites } from "./merge.js";
 import { normalizeWine } from "../wine/wineSchema.js";
 import { normalizeRecord } from "../vinyl/recordSchema.js";
 
@@ -30,8 +42,11 @@ const MIME = "application/json;charset=utf-8";
 /** Covers read per transaction, and records serialised before the buffer is flushed. */
 const BATCH = 20;
 
-/** Wines carry no separate store, so they only need a flush ceiling. */
+/** Wines and tombstones carry no separate store, so they only need a flush ceiling. */
 const WINE_FLUSH = 100;
+
+/** More tombstones than any real shelf will ever have; a hand-made file gets no further. */
+const MAX_TOMBSTONES = 100_000;
 
 /**
  * Refuse a file this large before reading it. `file.text()` decodes the whole
@@ -91,11 +106,21 @@ export async function createBackupBlob({ wines = [], records = [] } = {}) {
     parts = [];
   };
 
+  const db = await openDB();
+  const tombstones = await reqToPromise(getStore(db, STORE.TOMBSTONES).getAll());
+  let deviceId = null;
+  try {
+    deviceId = await getDeviceId();
+  } catch {
+    // Only used to say "this file came from this phone"; the backup matters more.
+  }
+
   parts.push(
     "{\n" +
       `  "app": ${JSON.stringify(BACKUP_APP)},\n` +
       `  "version": ${BACKUP_VERSION},\n` +
       `  "exportedAt": ${JSON.stringify(new Date().toISOString())},\n` +
+      (deviceId ? `  "deviceId": ${JSON.stringify(deviceId)},\n` : "") +
       '  "wines": ['
   );
 
@@ -107,7 +132,6 @@ export async function createBackupBlob({ wines = [], records = [] } = {}) {
   parts.push('\n  ],\n  "records": [');
   flush();
 
-  const db = records.length ? await openDB() : null;
   for (let i = 0; i < records.length; i += BATCH) {
     const slice = records.slice(i, i + BATCH);
     const covers = await readCovers(db, slice.map((r) => r.id));
@@ -121,9 +145,37 @@ export async function createBackupBlob({ wines = [], records = [] } = {}) {
     flush();
   }
 
+  parts.push('\n  ],\n  "tombstones": [');
+  tombstones.forEach(({ collection, id, deletedAt }, i) => {
+    parts.push(`${i ? "," : ""}\n    ${JSON.stringify({ collection, id, deletedAt })}`);
+    if (parts.length >= WINE_FLUSH) flush();
+  });
+
   parts.push("\n  ]\n}\n");
   flush();
   return blob;
+}
+
+/**
+ * The same file, wrapped for the share sheet, or null when this browser cannot
+ * share files. Chrome on Android refuses `.json` in a share (it is not on its
+ * list of permitted file types), so a plain-text copy with the same JSON inside
+ * is the fallback; "Hent fra fil" reads both.
+ */
+export function shareableFile(blob, date = new Date()) {
+  if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return null;
+  const name = backupFilename(date, "deling");
+  const candidates = [
+    new File([blob], name, { type: "application/json" }),
+    new File([blob], name.replace(/\.json$/, ".txt"), { type: "text/plain" }),
+  ];
+  return candidates.find((file) => {
+    try {
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
+  }) ?? null;
 }
 
 /** Hands the blob to the browser as a download. */
@@ -156,10 +208,10 @@ export async function exportBackup({ wines, records }) {
 // ---- Reading ----
 
 /**
- * Recognise a backup file and hand back the two raw lists. Nothing is sanitised
- * here — importBackup does that, so a caller cannot skip it by accident.
+ * Recognise a backup file and hand back the raw lists. Nothing is sanitised
+ * here — normalizeImport does that, so a caller cannot skip it by accident.
  *
- * v2  → both collections.
+ * v2  → both collections, plus tombstones and the writer's deviceId when present.
  * v1  → a bare array, or `{ wines: [...] }` with no version. Wines only.
  * v3+ → rejected outright rather than half-read.
  */
@@ -174,6 +226,9 @@ export function parseBackup(text) {
   let version = 1;
   let wines = [];
   let records = [];
+  let tombstones = [];
+  let deviceId = null;
+  let exportedAt = null;
 
   if (Array.isArray(parsed)) {
     wines = parsed; // oldest shape: the wine array on its own
@@ -182,13 +237,18 @@ export function parseBackup(text) {
     if (version > BACKUP_VERSION) throw new BackupError("future_version");
     if (Array.isArray(parsed.wines)) wines = parsed.wines;
     // v1 had no records; anything calling itself one in a v1 file is not ours.
-    if (version >= 2 && Array.isArray(parsed.records)) records = parsed.records;
+    if (version >= 2) {
+      if (Array.isArray(parsed.records)) records = parsed.records;
+      if (Array.isArray(parsed.tombstones)) tombstones = parsed.tombstones;
+      if (typeof parsed.deviceId === "string") deviceId = parsed.deviceId.slice(0, 100);
+      exportedAt = safeStamp(parsed.exportedAt);
+    }
   } else {
     throw new BackupError("not_a_backup");
   }
 
-  if (!wines.length && !records.length) throw new BackupError("empty");
-  return { version, wines, records };
+  if (!wines.length && !records.length && !tombstones.length) throw new BackupError("empty");
+  return { version, wines, records, tombstones, deviceId, exportedAt };
 }
 
 export async function readBackupFile(file) {
@@ -196,39 +256,51 @@ export async function readBackupFile(file) {
   return parseBackup(await file.text());
 }
 
-const countIds = (entries, existing) => {
-  const ids = new Set(entries.map((e) => e.id));
-  let updated = 0;
-  for (const id of ids) if (existing.has(id)) updated++;
-  return { added: ids.size - updated, updated };
-};
+/** The same id rule as safeId, except that a bad id is dropped instead of replaced. */
+function tombstoneId(value) {
+  if (typeof value === "string" && value.trim() && value.length <= 200) return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+export function normalizeTombstones(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const raw of list) {
+    if (out.length >= MAX_TOMBSTONES) break;
+    if (!raw || typeof raw !== "object" || !COLLECTIONS.includes(raw.collection)) continue;
+    const id = tombstoneId(raw.id);
+    const deletedAt = safeStamp(raw.deletedAt);
+    if (id && deletedAt) out.push(tombstone(raw.collection, id, deletedAt));
+  }
+  return out;
+}
 
 /**
- * Work out what importing these lists would do, without writing anything, so
- * the user can see it before saying yes (Q1-05). Merging is upsert on `id`:
- * an entry the phone already has is replaced by the file's version.
+ * Sanitise everything a file brings, once, before either plan looks at it. Each
+ * entry carries `time`, when it last changed, worked out from the raw entry: an
+ * entry with no dates at all is as old as can be, not "now".
  *
- * Covers are never taken away by an import. A v2 file only carries
- * `coverImageBase64` for records that had a cover when it was made, so an older
- * file says nothing about a cover added since: the phone's own cover (and its
- * thumbnail) is kept whenever the file has none.
- *
- * Everything async — normalising, reading what is stored, deriving a missing
- * thumbnail on a canvas — happens here, before the write transaction opens.
+ * Async because a hand-edited file may carry a full cover but no thumbnail, and
+ * deriving one needs a canvas. That happens here, before any transaction opens.
  */
-export async function planImport({ wines = [], records = [] } = {}) {
-  const wineEntries = [];
+export async function normalizeImport({ wines = [], records = [], tombstones = [] } = {}) {
+  const wineItems = [];
   for (const raw of wines) {
-    const wine = normalizeWine(raw);
-    if (wine) wineEntries.push(wine);
+    const entry = normalizeWine(raw);
+    if (!entry) continue;
+    const time = changedAtOf(raw);
+    entry.updatedAt = time;
+    wineItems.push({ entry, time });
   }
 
-  const recordEntries = [];
+  const recordItems = [];
   for (const raw of records) {
     const entry = normalizeRecord(raw);
     if (!entry) continue;
+    const time = changedAtOf(raw);
+    entry.updatedAt = time;
     const full = safeImageDataUrl(raw?.coverImageBase64);
-    // A hand-edited file may carry the full cover but no thumbnail; derive one.
     if (full && !entry.coverThumbBase64) {
       try {
         entry.coverThumbBase64 = safeImageDataUrl(await makeThumbnail(full));
@@ -236,90 +308,102 @@ export async function planImport({ wines = [], records = [] } = {}) {
         // A cover we cannot decode is not worth losing the record over.
       }
     }
-    recordEntries.push({ entry, full });
+    recordItems.push({ entry, full, time });
   }
 
-  let wineIds = new Set();
-  let stored = new Map();
-  if (wineEntries.length || recordEntries.length) {
-    const db = await openDB();
-    const [keys, rows] = await Promise.all([
-      reqToPromise(getStore(db, STORE.WINES).getAllKeys()),
-      reqToPromise(getStore(db, STORE.RECORDS).getAll()),
-    ]);
-    wineIds = new Set(keys);
-    stored = new Map(rows.map((r) => [r.id, r]));
-  }
+  return { wines: wineItems, records: recordItems, tombstones: normalizeTombstones(tombstones) };
+}
 
-  let coversKept = 0;
-  for (const item of recordEntries) {
-    const mine = stored.get(item.entry.id);
-    if (!item.full && mine?.coverThumbBase64) {
-      item.entry.coverThumbBase64 = mine.coverThumbBase64;
-      coversKept++;
-    }
-  }
-
+/** What the phone holds now, in the shape merge.js plans against. One read transaction. */
+async function readLocal() {
+  const db = await openDB();
+  const { stores } = getStores(db, [STORE.WINES, STORE.RECORDS, STORE.TOMBSTONES]);
+  const [wines, records, tombs] = await Promise.all([
+    reqToPromise(stores[STORE.WINES].getAll()),
+    reqToPromise(stores[STORE.RECORDS].getAll()),
+    reqToPromise(stores[STORE.TOMBSTONES].getAll()),
+  ]);
+  const tombstones = { wine: new Map(), record: new Map() };
+  for (const t of tombs) tombstones[t.collection]?.set(t.id, t);
   return {
-    wineEntries,
-    recordEntries,
-    counts: {
-      wines: countIds(wineEntries, wineIds),
-      records: countIds(recordEntries.map((r) => r.entry), stored),
-      coversKept,
-    },
+    wines: new Map(wines.map((w) => [w.id, w])),
+    records: new Map(records.map((r) => [r.id, r])),
+    tombstones,
   };
 }
 
+const plan = (mode, incoming, local) =>
+  mode === "merge" ? planMerge(incoming, local) : planRestore(incoming, local);
+
 /**
- * Write a plan from planImport in a single transaction over wines, records and
- * covers (ADR-3), so a file that turns out to be corrupt halfway cannot leave
- * the app in a half-imported state.
+ * Write a plan's ops in a single transaction over every store they touch (ADR-3),
+ * so a file that turns out to be bad halfway cannot leave the app half-imported:
+ * a failed import changes nothing.
  */
-export async function commitImport({ wineEntries = [], recordEntries = [] } = {}) {
-  if (!wineEntries.length && !recordEntries.length) return { wines: 0, records: 0 };
-
+async function commitOps(ops) {
   const db = await openDB();
-  const { tx, stores } = getStores(
-    db,
-    [STORE.WINES, STORE.RECORDS, STORE.COVERS],
-    "readwrite"
-  );
-  // put() throws synchronously on a value IndexedDB cannot store (a structured-clone
-  // failure, or a key type it rejects). Without the abort, that throw would escape
-  // with writes already queued — and those queued writes still commit, which is
-  // exactly the half-imported state the single transaction exists to prevent.
-  try {
-    for (const wine of wineEntries) stores[STORE.WINES].put(wine);
-    for (const { entry, full } of recordEntries) {
-      stores[STORE.RECORDS].put(entry);
-      // No cover in the file: the phone keeps its own, and planImport kept the
+  await commitStores(db, [STORE.WINES, STORE.RECORDS, STORE.COVERS, STORE.TOMBSTONES], (s) => {
+    for (const id of ops.deleteWines) s[STORE.WINES].delete(id);
+    for (const id of ops.deleteRecords) {
+      s[STORE.RECORDS].delete(id);
+      s[STORE.COVERS].delete(id);
+    }
+    for (const t of ops.putTombstones) s[STORE.TOMBSTONES].put(t);
+    for (const key of ops.deleteTombstones) s[STORE.TOMBSTONES].delete(key);
+    for (const wine of ops.putWines) s[STORE.WINES].put(wine);
+    for (const { entry, full } of ops.putRecords) {
+      s[STORE.RECORDS].put(entry);
+      // No cover in the file: the phone keeps its own, and the plan kept the
       // matching thumbnail on the entry.
-      if (full) stores[STORE.COVERS].put({ id: entry.id, full });
+      if (full) s[STORE.COVERS].put({ id: entry.id, full });
     }
-  } catch (e) {
-    try {
-      tx.abort();
-    } catch {
-      /* already aborted or committed — nothing left to undo */
-    }
-    throw e;
-  }
-  await txDone(tx);
-  // An import is often the first write on a new phone. It does not count as an
-  // unsaved change — the data came from a backup file — but it is worth keeping.
+  });
+}
+
+/**
+ * Import a normalised file in `mode` ("merge" or "restore"). The plan is made
+ * again from what the phone holds right now — not reused from the preview — so a
+ * change made in between is weighed too. Returns the plan that was written.
+ */
+export async function applyImport(incoming, mode) {
+  const result = plan(mode, incoming, await readLocal());
+  if (!planWrites(result)) return result;
+  await commitOps(result.ops);
+
+  for (const item of [...incoming.wines, ...incoming.records]) observeStamp(item.time);
+  for (const t of incoming.tombstones) observeStamp(t.deletedAt);
+  // A restore puts back what a file already holds. A merge makes a combination
+  // that exists nowhere else yet, so it counts as a change worth backing up.
+  if (mode === "merge") markCollectionChanged();
+  // An import is often the first write on a new phone; it is worth keeping.
   requestPersistentStorage();
-
-  return { wines: wineEntries.length, records: recordEntries.length };
+  return result;
 }
 
-/** Plan and write in one call, without a confirmation step. */
-export async function importBackup(lists) {
-  return commitImport(await planImport(lists));
+/** Parse, normalise and apply in one call, without a confirmation step. */
+export async function importBackup(lists, mode = "restore") {
+  return applyImport(await normalizeImport(lists), mode);
 }
 
-/** Read a picked file and plan its import. Throws BackupError on a bad file. */
+/**
+ * Read a picked file and work out both plans, so the user can see what each
+ * mode would do before anything is written (Q1-05). Throws BackupError on a bad file.
+ */
 export async function prepareImportFile(file) {
-  const { version, wines, records } = await readBackupFile(file);
-  return { version, ...(await planImport({ wines, records })) };
+  const parsed = await readBackupFile(file);
+  const incoming = await normalizeImport(parsed);
+  const local = await readLocal();
+  let deviceId = null;
+  try {
+    deviceId = await getDeviceId();
+  } catch {
+    /* only used for the "made on this phone" hint */
+  }
+  return {
+    version: parsed.version,
+    exportedAt: parsed.exportedAt,
+    fromThisDevice: Boolean(deviceId && parsed.deviceId === deviceId),
+    incoming,
+    plans: { merge: plan("merge", incoming, local), restore: plan("restore", incoming, local) },
+  };
 }

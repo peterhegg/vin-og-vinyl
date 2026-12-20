@@ -8,12 +8,14 @@
 // Internal key only, never shown to the user. Deliberately still the old name so
 // existing installs keep their data — see docs/PLAN.md.
 const DB_NAME = "vinkjeller-db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const STORE = {
   WINES: "wines",
   RECORDS: "records",
   COVERS: "covers",
+  TOMBSTONES: "tombstones",
+  META: "meta",
 };
 
 let dbPromise = null;
@@ -48,6 +50,26 @@ function createRecordStores(db) {
 }
 
 /**
+ * v2 → v3. What syncing between devices needs (docs/analysis/H-foto-synk.md, ADR-H2).
+ * Purely additive: "wines", "records" and "covers" are not touched, and no row is
+ * rewritten — a row without `updatedAt` is read as `updatedAt = addedAt`.
+ *
+ * - tombstones: one row per deleted entry, `{ collection, id, deletedAt }`, written
+ *   in the same transaction as the delete, so a merge can tell "deleted here" from
+ *   "never had it". Never pruned: a tombstone is under 100 bytes, and pruning would
+ *   let a device that was away longer bring deleted entries back.
+ * - meta: small key/value rows (`deviceId`).
+ */
+function createSyncStores(db) {
+  if (!db.objectStoreNames.contains(STORE.TOMBSTONES)) {
+    db.createObjectStore(STORE.TOMBSTONES, { keyPath: ["collection", "id"] });
+  }
+  if (!db.objectStoreNames.contains(STORE.META)) {
+    db.createObjectStore(STORE.META, { keyPath: "key" });
+  }
+}
+
+/**
  * Each step is independent and guarded, so any starting version lands on the same
  * shape and re-running a step is harmless.
  */
@@ -57,6 +79,9 @@ function upgrade(db, oldVersion) {
   }
   if (oldVersion < 2 && !db.objectStoreNames.contains(STORE.RECORDS)) {
     createRecordStores(db);
+  }
+  if (oldVersion < 3) {
+    createSyncStores(db);
   }
 }
 
@@ -134,6 +159,33 @@ export function commitWrite(store, write) {
   }
   return done;
 }
+
+/**
+ * Several stores, one readwrite transaction, resolved on commit. Same contract as
+ * commitWrite: a synchronous throw from `write` (a value IndexedDB cannot store)
+ * aborts the transaction, so the writes queued before it never commit.
+ */
+export function commitStores(db, names, write) {
+  const tx = db.transaction(names, "readwrite");
+  const done = txDone(tx);
+  const stores = {};
+  for (const name of names) stores[name] = tx.objectStore(name);
+  try {
+    write(stores);
+  } catch (e) {
+    done.catch(() => {});
+    try {
+      tx.abort();
+    } catch {
+      /* already finished */
+    }
+    throw e;
+  }
+  return done;
+}
+
+/** A tombstone row. `collection` is "wine" or "record"; ids are only unique per collection. */
+export const tombstone = (collection, id, deletedAt) => ({ collection, id, deletedAt });
 
 /** One store, one transaction. */
 export function getStore(db, name, mode = "readonly") {

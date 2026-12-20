@@ -40,6 +40,7 @@ skal være rask på telefon, én utvikler, ingen leveransefrist, lav vedlikehold
 | ADR-6 | Sikkerhetskopi-format v2 med v1-lesing | Fase 6 |
 | ADR-7 | Skjemakonvensjoner: engelske enum-verdier, navngiving, duplikater | Fase 2 |
 | ADR-8 | Ett stilark, samlingsaksent via `data-collection` | Fase 5 → 7 |
+| ADR-9 | Fletting mellom enheter: IDB v3, `updatedAt`, slettemerker, «Slå sammen» | Oppgave I |
 
 ---
 
@@ -397,6 +398,38 @@ Ett stilark på ~500 linjer med tokens i `:root` og vin-spesifikke klassenavn
 
 - Lettere: én palett å vedlikeholde; temaskifte i Fase 7 blir én tokenblokk.
 - Vanskeligere: stilarket vokser. Passerer det ~900 linjer, del det per domene.
+
+---
+
+## ADR-9: Fletting mellom enheter (synk trinn 1)
+
+Bygget etter ADR-H2 og trinn 1 av ADR-H3 i `docs/analysis/H-foto-synk.md`.
+
+- **IDB v3.** Nytt trinn i stigen: `tombstones` (nøkkel `[collection, id]`) og `meta`
+  (`deviceId`). `wines`, `records` og `covers` røres ikke, og ingen post skrives om.
+- **`updatedAt`** på hver vin og plate. Hver lagring setter den via `syncMeta.nextStamp()`:
+  `max(nå, største stempel sett + 1 ms)`, så en telefon med klokke som går bak ikke taper sin
+  nyeste endring. Poster uten feltet leses som `updatedAt = addedAt`. Stempler fra fil
+  avvises hvis de er før 2000 eller mer enn ett år fram i tid.
+- **Sletting** skriver slettemerke i samme transaksjon. Lagring fjerner et slettemerke for
+  samme id, så en levende post har aldri et merke.
+- **Fila** er fortsatt `version: 2`, med valgfrie `deviceId`, `updatedAt` og `tombstones`.
+  Kontrollert begge veier mot appen fra `800c5a2`.
+- **Flettregelen** ligger i `shared/merge.js` (ren, testet med `npm test`). Nyest vinner per
+  post. Uavgjort beholder telefonens versjon (avvik fra H2, som foreslo `deviceId`):
+  ekte stempler blir aldri like, så uavgjort betyr to poster fra før stemplene fantes, og da
+  kan telefonens egen kopi ha endringer fila mangler. Et slettemerke må være strengt nyere
+  for å slå en post. En fil uten omslag fjerner aldri telefonens omslag.
+- **Import** har to moduser: «Slå sammen» (standard) og «Gjenopprett» (som før: fila
+  erstatter, ingenting slettes). Planen lages på nytt rett før skriving, og alt skrives i én
+  transaksjon over fire stores. Erstatter eller sletter planen noe, lastes først en
+  sikkerhetskopi ned.
+- **«Send til annen enhet»** deler samme fil via delingsarket. Chrome på Android tillater
+  ikke `.json` i deling, så fila sendes som `.txt` (samme JSON) når `.json` avvises, og lastes
+  ned når nettleseren ikke kan dele filer. «Hent fra fil» tar imot begge.
+- **Ikke gjort ennå:** bildehash (`coverHash`/`labelHash`) hører til trinn 2, der den bare
+  trengs for å slippe å sende bilder på nytt. Deling nullstiller ikke påminnelsen om
+  sikkerhetskopi, fordi vi ikke vet hvor fila havnet.
 
 ---
 

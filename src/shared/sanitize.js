@@ -82,6 +82,30 @@ export function safeId(value) {
   return crypto.randomUUID();
 }
 
+/** Earliest and latest instant a sync timestamp may claim (see safeStamp). */
+export const STAMP_MIN = Date.UTC(2000, 0, 1);
+const STAMP_MAX_AHEAD = 366 * 86_400_000;
+
+/**
+ * A change timestamp (`updatedAt`, `deletedAt`) as a canonical ISO string, or null.
+ * Newest wins when two devices merge, so a value from a file is bounded: a stamp
+ * from the year 9999 would otherwise win every merge forever.
+ */
+export function safeStamp(value, now = Date.now()) {
+  if (typeof value !== "string") return null;
+  const t = Date.parse(value);
+  if (!Number.isFinite(t) || t < STAMP_MIN || t > now + STAMP_MAX_AHEAD) return null;
+  return new Date(t).toISOString();
+}
+
+/**
+ * When an entry last changed: its own `updatedAt`, else when it was added, else
+ * the earliest possible stamp — so an entry with no dates never beats one with.
+ */
+export function changedAt(updatedAt, addedAt) {
+  return safeStamp(updatedAt) ?? safeStamp(addedAt) ?? new Date(STAMP_MIN).toISOString();
+}
+
 /** An ISO timestamp string, or the fallback. Never an object. */
 export function safeIsoDate(value, fallback = null) {
   if (typeof value === "string") {

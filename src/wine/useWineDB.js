@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createWine } from "./wineSchema.js";
-import { openDB, reqToPromise, commitWrite, getStore, STORE } from "../shared/idb.js";
+import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
+import { nextStamp, observeRows } from "../shared/syncMeta.js";
 import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
 
 // The database itself is owned by src/shared/idb.js — name, version and upgrade
@@ -10,25 +11,32 @@ const tx = (db, mode) => getStore(db, STORE.WINES, mode);
 
 // ---- Low-level DB operations ----
 
-// Writes resolve on commit, not on request success (Q1-04): wines carry the
-// label photo inline, so they are the writes most likely to hit the quota.
-export async function dbAddWine(wine) {
+/**
+ * Every save is a change: it gets a fresh `updatedAt` (ADR-H2). A live wine never
+ * has a tombstone, so any left for its id goes in the same transaction.
+ * Writes resolve on commit, not on request success (Q1-04): wines carry the
+ * label photo inline, so they are the writes most likely to hit the quota.
+ */
+async function dbPutWine(wine) {
   const db = await openDB();
-  const record = createWine(wine); // ensure full shape
-  await commitWrite(tx(db, "readwrite"), (store) => store.put(record));
+  const record = createWine({ ...wine, updatedAt: nextStamp() }); // ensure full shape
+  await commitStores(db, [STORE.WINES, STORE.TOMBSTONES], (s) => {
+    s[STORE.WINES].put(record);
+    s[STORE.TOMBSTONES].delete(["wine", record.id]);
+  });
   return record;
 }
 
-export async function dbUpdateWine(wine) {
-  const db = await openDB();
-  const record = createWine(wine);
-  await commitWrite(tx(db, "readwrite"), (store) => store.put(record));
-  return record;
-}
+export const dbAddWine = dbPutWine;
+export const dbUpdateWine = dbPutWine;
 
+/** The wine goes, and a tombstone stays so another device learns it was deleted. */
 export async function dbDeleteWine(id) {
   const db = await openDB();
-  await commitWrite(tx(db, "readwrite"), (store) => store.delete(id));
+  await commitStores(db, [STORE.WINES, STORE.TOMBSTONES], (s) => {
+    s[STORE.WINES].delete(id);
+    s[STORE.TOMBSTONES].put(tombstone("wine", id, nextStamp()));
+  });
 }
 
 export async function dbGetWine(id) {
@@ -125,6 +133,7 @@ export function useWineDB() {
   const refresh = useCallback(async () => {
     try {
       const all = await dbGetAllWines();
+      observeRows(all);
       setWines(all);
       setError(null);
     } catch (e) {
