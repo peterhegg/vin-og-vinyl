@@ -1,30 +1,26 @@
 # Deploy — hva som gjenstår for «Vin og vinyl»
 
-## Hvor det står nå (sjekket 2026-09-09)
+## Hvor det står nå (sjekket 2026-12-20)
 
-**Appen er allerede live: https://peterhegg.github.io/vin-og-vinyl/**
-
-GitHub Pages, repo-secrets og deploy-workflowen er på plass fra Vinkjeller-tida og
-kjører grønt på hver push. Det som **ikke** er på plass er Workeren:
+**Appen er live: https://peterhegg.github.io/vin-og-vinyl/**
 
 | | Status |
 |---|---|
 | Appen på GitHub Pages | ✅ live, bygger automatisk på push til `main` |
-| Repo-secrets `VITE_PROXY_URL` + `VITE_APP_TOKEN` | ✅ satt |
-| Vinsøk (Vinmonopolet) | ✅ virker — gamle Workeren har `VINMONOPOLET_KEY` |
-| **Vinylsøk (Discogs)** | ❌ **virker ikke ennå** |
-| Workerens sikkerhetsfikser fra Fase 9 | ❌ ikke deployet |
+| Repo-secrets `VITE_PROXY_URL` + `VITE_APP_TOKEN` | ✅ satt, peker på `vin-og-vinyl-proxy` |
+| Workeren `vin-og-vinyl-proxy` | ✅ deployet, har `CLIENT_TOKEN`, `DISCOGS_TOKEN` og `VINMONOPOLET_KEY` |
+| Vinsøk (Vinmonopolet) | ✅ virker live («barolo» → 25 treff) |
+| **Vinylsøk (Discogs)** | ⏳ **venter på ett steg: Discogs-token inn i appen** — se [8. Discogs-token i appen](#8-discogs-token-i-appen) |
 
-Grunnen til begge ❌-ene er den samme: `VITE_PROXY_URL` peker fortsatt på
-`vinkjeller-proxy.peterhegg.workers.dev`, som ble deployet **før** Discogs-rutene og
-sikkerhetsfiksene fantes. Den nye `vin-og-vinyl-proxy` er ikke deployet i det hele tatt
-(svarer 404).
+Steg 1–7 under er gjort. Det som gjenstår er **steg 8**, og det gjøres på telefonen, ikke
+i terminalen.
 
-Så: **hopp til steg 3.** Steg 1–2 er forarbeid, steg 6 er valgfritt.
-
-Alt annet i appen virker allerede live i dag — registrering, filtrering, tilstands­grading,
-sikkerhetskopi, offline, PWA-installasjon. Vinyl kan legges inn manuelt; det er bare
-Discogs-autofyllet som mangler.
+Hvorfor vinylsøket trenger et token i appen: Discogs gir hver IP-adresse 60 søk i
+minuttet. Cloudflare-Workeren deler IP-adresse med mange andre Workers, og kvoten var brukt
+opp før vårt første søk (`wrangler tail` viste `429` med 0 av 60 igjen). Med ditt eget
+token søker telefonen rett mot Discogs og har kvoten for seg selv. Uten token prøver appen
+via Workeren som før, feiler stort sett, og foreslår da å legge inn token. «Legg til
+manuelt» virker uansett.
 
 ---
 
@@ -65,8 +61,10 @@ git remote set-url origin https://github.com/peterhegg/vin-og-vinyl.git
 2. Under *Personal access token* → **Generate new token**
 3. Kopier verdien. Den vises bare én gang.
 
-Tokenet er personlig og gir Discogs 60 forespørsler i minuttet. Det skal **aldri** inn i
-dette repoet eller i en `.env` — det bor kun i Workeren.
+Tokenet er personlig. Det skal **aldri** inn i dette repoet (alt i repoet ender i appen på
+GitHub Pages, der hvem som helst kan lese det) eller i en `.env`. Det ligger i Workeren (steg 3) og,
+for at vinylsøket skal virke, i appen på telefonen (steg 8). Samme token kan brukes begge
+steder.
 
 ## 3. Legg hemmelighetene i Workeren
 
@@ -86,7 +84,8 @@ wrangler secret put VINMONOPOLET_KEY
 wrangler secret put CLIENT_TOKEN
 ```
 
-- `VINMONOPOLET_KEY` er `Ocp-Apim-Subscription-Key` fra https://developer.vinmonopolet.no
+- `VINMONOPOLET_KEY` er *Primary key* på abonnementet ditt (det heter «vinkjeller», på
+  produktet «Open») under https://api.vinmonopolet.no/profile → *Subscriptions* → **Show**
 - `CLIENT_TOKEN` **må være samme verdi som repo-secreten `VITE_APP_TOKEN` allerede har**
   (satt 2026-07-10). Bruk den gamle verdien hvis du har den lagret — da slipper du å røre
   `VITE_APP_TOKEN` i steg 5. Har du den ikke, lag en ny med `openssl rand -hex 32` og
@@ -183,6 +182,32 @@ av secretsene fra steg 5.
 Åpne https://peterhegg.github.io/vin-og-vinyl/ når kjøringen er ferdig — hardlast
 (Ctrl/Cmd+Shift+R) første gang, service workeren serverer ellers den gamle bundelen.
 
+## 8. Discogs-token i appen
+
+Gjøres på telefonen, én gang per enhet. Tokenet blir liggende når appen oppdateres; det
+forsvinner bare hvis nettleserdata for appen slettes eller appen installeres på nytt.
+
+1. Logg inn på https://www.discogs.com/login
+2. Gå til https://www.discogs.com/settings/developers og trykk **Generate new token**
+   (eller bruk det samme tokenet som ligger i Workeren, hvis du har det tatt vare på).
+   Kopier verdien — den vises bare én gang.
+3. Åpne appen → **Innstillinger** → **Discogs-søk**. Lim inn tokenet og trykk
+   **Lagre token**.
+4. Appen sjekker tokenet hos Discogs før det lagres. Går det bra, står det
+   «Vinylsøket går rett fra denne telefonen til Discogs som *brukernavnet ditt*».
+   Står det «Discogs godtok ikke tokenet», er det kopiert feil eller ugyldig — lag et nytt.
+5. Prøv **Vinyl → Legg til → søk** på f.eks. «kind of blue». Velg et treff og sjekk at
+   coveret kommer med.
+
+Ser du ikke feltet i Innstillinger, viser telefonen en eldre versjon: lukk appen helt og
+åpne den igjen.
+
+Hvor tokenet ender opp: bare i telefonens lokale lagring (`localStorage`), og det sendes
+bare til `api.discogs.com` — aldri til Workeren, og det er ikke med i sikkerhetskopien.
+Coverbildene hentes fortsatt via Workeren (`/discogs/image`), fordi Discogs' bildeserver
+ikke slipper nettleseren til direkte; det koster ingenting av søkekvoten. Vil du fjerne
+tokenet: **Innstillinger → Fjern Discogs-token**.
+
 ---
 
 ## Sjekk at det virker
@@ -190,7 +215,7 @@ av secretsene fra steg 5.
 - [ ] Sida laster og viser Vin/Vinyl-segmentet *(virker allerede i dag)*
 - [ ] **Vin → Legg til → søk** på f.eks. «barolo» gir treff (bekrefter `VINMONOPOLET_KEY`
       på den **nye** Workeren — dette er testen på at du ikke mistet vinsøket i flyttingen)
-- [ ] **Vinyl → Legg til → søk** på f.eks. «talk talk» gir treff med cover (bekrefter `DISCOGS_TOKEN`)
+- [ ] **Vinyl → Legg til → søk** på f.eks. «talk talk» gir treff med cover (bekrefter tokenet fra steg 8)
 - [ ] Ingen røde CSP-meldinger i nettleserkonsollen (bekrefter `VITE_PROXY_URL`)
 - [ ] Legg inn én plate, gå til **Innstillinger → Last ned sikkerhetskopi**, sjekk at fila
       inneholder `"version": 2` og både `wines` og `records`
@@ -205,12 +230,17 @@ av secretsene fra steg 5.
 |---|---|
 | Bygget feiler på «Validate required secrets» | Repo-secret mangler (steg 5) |
 | Søk gjør ingenting, CSP-melding i konsollen | `VITE_PROXY_URL` ≠ Worker-URL-en |
-| «Discogs-søk er ikke satt opp ennå» | `DISCOGS_TOKEN` ikke satt i Workeren (steg 3) |
-| Alle søk gir 401 | `VITE_APP_TOKEN` ≠ `CLIENT_TOKEN` |
+| «Discogs-søk er ikke satt opp ennå» | Ingen token i appen og `DISCOGS_TOKEN` mangler i Workeren (steg 3 / 8) |
 | Sida er blank / 404 | Pages-kilden står på «branch» i stedet for «GitHub Actions» |
 | Gammel versjon vises etter deploy | Service workeren har cachet den. Last hardt (Ctrl/Cmd+Shift+R) eller lukk og åpne PWA-en |
 | Vinsøk sluttet å virke etter flyttingen | `VINMONOPOLET_KEY` ble ikke satt på den nye Workeren (steg 3) — secrets følger Workeren, ikke kontoen |
 | Vinylsøk gir `not_found` i stedet for treff | `VITE_PROXY_URL` peker fortsatt på `vinkjeller-proxy`, som ikke har Discogs-ruter |
+| «Discogs tar ikke imot flere søk akkurat nå … Tips: legg inn ditt eget Discogs-token» | Ingen token i appen; Workerens delte IP har brukt opp Discogs-kvoten. Gjør steg 8 |
+| «Discogs godtar ikke tokenet som er lagt inn under Innstillinger» | Tokenet i appen er slettet eller ugyldig hos Discogs. Lag et nytt og legg det inn igjen (steg 8) |
+| «Discogs avviste søket» med token lagt inn | Tokenet er trolig ugyldig, eller du har søkt over 60 ganger på ett minutt. Vent et minutt; hjelper ikke det, nytt token |
+| «Vinmonopolet-søk er ikke satt opp ennå» | `VINMONOPOLET_KEY` mangler på Workeren (steg 3) |
+| «Vinmonopolet godtar ikke nøkkelen …» | Nøkkelen er feil eller abonnementet er ikke aktivt. Hent *Primary key* på nytt (steg 3) |
+| «Appen er ikke riktig koblet til søketjenesten (app-nøkkelen stemmer ikke)» | `VITE_APP_TOKEN` ≠ `CLIENT_TOKEN` (steg 3 og 5) |
 
 Feilkodene Workeren svarer med er dokumentert i `README.md` under *Discogs-API*, og
 sikkerhetsvalgene bak dem i `BUG-REPORT.md`.
