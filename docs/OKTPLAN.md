@@ -69,9 +69,9 @@ Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
 | M | Vinyl uten strekkode | `local_644ac675-38c7-41c4-937c-6caf7d493c8e` | — | **ferdig**; virker på telefonen din |
 | P | Platekompaniet og Big Dipper (undersøkelse) | `local_ca5ddf45-c021-4e9c-8d08-e83777497f56` | — | **ferdig** (`f13debb`): søkelenker først |
 | N | Egne bilder på vin og plate | `local_58b7d288-d07d-4b29-8ee8-7bee3900fa67` | — | **ferdig** og publisert (`0c26d16`) |
-| Q | Design av «Planlegg kvelden» | `local_92c0901f-2234-4792-9802-9fd53e787148` | P (butikklenker) | nye skisser klare (`85f1f7e`), venter på din godkjenning |
+| Q | Design av «Planlegg kvelden» | `local_92c0901f-2234-4792-9802-9fd53e787148` | P (butikklenker) | **ferdig**; skissene (`85f1f7e`) er godkjent av deg |
 | O | Tre vinlister | `local_2481cb07-a0d0-4622-8cd5-3c690fb49edc` | N | **ferdig** og publisert (`1b8fbbe`) |
-| R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | O, Q, din godkjenning av skissene | venter |
+| R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | — (O, Q og godkjenning er på plass) | **bygger** (startet etter ditt ja) |
 | S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | venter |
 
 ## Styring
@@ -170,3 +170,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 — M og P ferdige. Du vil se skissene før R bygger.
 - 2026-12-20 — N ferdig og kontrollert. O startet. Q: skisser til godkjenning https://claude.ai/artifact/5dKdUvs5qVV5PAz5RcAWhX
 - 2026-12-20 — O ferdig og kontrollert. Q tegnet om etter tilbakemeldingen din; R venter på godkjenning.
+- 2026-12-20 — Du godkjente de reviderte skissene. «Kjør» sendt til R. S starter når R er ferdig og kontrollert.
