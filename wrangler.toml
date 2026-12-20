@@ -7,6 +7,9 @@ compatibility_date = "2024-01-01"
 # for local work against `wrangler dev`, pass
 #   wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173
 ALLOWED_ORIGINS = "https://peterhegg.github.io"
+# Barcode lookup against vinmonopolet.no (unpublished endpoint). Set to "off" and
+# deploy to stop it; the app then goes straight to Open Food Facts.
+BARCODE_LOOKUP = "on"
 
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put VINMONOPOLET_KEY

@@ -1,7 +1,7 @@
 // Barcode lookup for wines in Open Food Facts (free, open, incomplete).
 //
-// Vinmonopolet's API has no barcode search, so an unknown wine barcode is tried
-// here after the user's own cellar (approved by the user, 2026-12-20). Only the
+// An unknown wine barcode is tried here after the user's own cellar and
+// Vinmonopolet (approved by the user, 2026-12-20). Only the
 // barcode leaves the phone: no token, no account, nothing about the user. The
 // answer is untrusted, so every field goes through the same sanitizers as an
 // import file before it reaches the form.

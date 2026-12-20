@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useVinmonopolet } from "../useVinmonopolet.js";
+import { useVinmonopolet, lookupVinmonopoletBarcode } from "../useVinmonopolet.js";
 import { filterAndSortWines } from "../useWineDB.js";
 import { WINE_STATUS_LABEL } from "../wineSchema.js";
 import { wineTitle } from "../wineText.js";
@@ -29,9 +29,9 @@ const OFF_FAILED = {
 
 /**
  * Add a wine. Looks in the user's own wines first ("do I have this?"), then
- * Vinmonopolet for text. Vinmonopolet's API has no barcode lookup (K-04), so a
- * scan goes: own wines → Open Food Facts (only the barcode is sent) → a new
- * wine with the code filled in, ready to be found by the next scan.
+ * Vinmonopolet for text. A scan goes: own wines → Vinmonopolet's barcode lookup
+ * → Open Food Facts (only the barcode is sent to either) → a new wine with the
+ * code filled in, ready to be found by the next scan.
  *
  * A scanned code is kept through name searches (also on the way back from the
  * form) and goes with whatever wine is added next, until "Fjern" or a new scan.
@@ -43,19 +43,37 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
   const [lookup, setLookup] = useState(null);
   // The scanned code the next added wine gets. Outlives name searches.
   const [ean, setEan] = useState(add?.ean ?? null);
-  // Open Food Facts after a scan: loading | found | none | error.
+  // Vinmonopolet, then Open Food Facts, after a scan: loading | found | none | error.
+  const [vmp, setVmp] = useState(null);
   const [off, setOff] = useState(null);
   const offAbort = useRef(null);
   useEffect(() => () => offAbort.current?.abort(), []);
 
-  const lookupOff = async (ean) => {
+  // One abort controller covers the whole chain: a new lookup cancels both steps.
+  const cancelScanLookup = () => {
     offAbort.current?.abort();
+    setVmp(null);
+    setOff(null);
+  };
+
+  const lookupScan = async (ean) => {
+    cancelScanLookup();
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       setOff({ status: "error", kind: "offline" });
       return;
     }
     const ctrl = new AbortController();
     offAbort.current = ctrl;
+    setVmp({ status: "loading" });
+    try {
+      const product = await lookupVinmonopoletBarcode(ean, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      setVmp(product ? { status: "found", product } : { status: "none" });
+      if (product) return;
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      setVmp({ status: "error", error: e });
+    }
     setOff({ status: "loading" });
     try {
       const res = await lookupWineBarcode(ean, ctrl.signal);
@@ -68,8 +86,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
   };
 
   const searchText = (q) => {
-    offAbort.current?.abort();
-    setOff(null);
+    cancelScanLookup();
     setLookup({ kind: "text", term: q });
     search(q);
   };
@@ -77,11 +94,10 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
   // Own wines first; only an unknown code is looked up outside the phone.
   const handleBarcode = (code) => {
     clear();
-    offAbort.current?.abort();
-    setOff(null);
+    cancelScanLookup();
     setEan(code);
     setLookup({ kind: "scan", ean: code });
-    if (!winesByBarcode(wines, code).length) lookupOff(code);
+    if (!winesByBarcode(wines, code).length) lookupScan(code);
   };
 
   const removeEan = () => {
@@ -103,8 +119,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
     setTerm(value);
     if (!value) {
       clear();
-      offAbort.current?.abort();
-      setOff(null);
+      cancelScanLookup();
       setLookup(null);
     }
   };
@@ -133,6 +148,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
     return initial;
   };
 
+  const vmpProduct = scannedEan && vmp?.status === "found" ? vmp.product : null;
   const offProduct = scannedEan && off?.status === "found" ? off.product : null;
   const unknownCode = scannedEan && !local.length && (off?.status === "none" || off?.status === "error");
 
@@ -161,6 +177,14 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
             {local.length > 0 ? "Du har denne fra før." : "Ingen av vinene dine har denne koden."}
           </p>
         )}
+        {scannedEan && vmp?.status === "loading" && <p className="hint">Slår opp hos Vinmonopolet…</p>}
+        {scannedEan && vmp?.status === "error" && (
+          <p className="error-text">
+            {vmp.error.code === "network"
+              ? "Fikk ikke kontakt med søketjenesten."
+              : "Fikk ikke slått opp strekkoden hos Vinmonopolet."}
+          </p>
+        )}
         {scannedEan && off?.status === "loading" && <p className="hint">Slår opp i Open Food Facts…</p>}
         {scannedEan && off?.status === "none" && (
           <p className="hint">Open Food Facts kjenner ikke koden heller. Strekkoden følger med inn i skjemaet.</p>
@@ -184,6 +208,35 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
       </div>
 
       {carriedEan && !scannedEan && <CarriedBarcode ean={carriedEan} item="vinen" onRemove={removeEan} />}
+
+      {vmpProduct && (
+        <section aria-label="Treff på strekkoden hos Vinmonopolet">
+          <h2 className="group-head">Fra Vinmonopolet</h2>
+          <ul className="list">
+            <li>
+              <button type="button" className="hit" onClick={() => onSelect({ ...vmpProduct, barcode: scannedEan })}>
+                <span className="hit-text">
+                  <span className="t-name">{vmpProduct.name}</span>
+                  <span className="t-meta soft">
+                    {[
+                      vmpProduct.type,
+                      vmpProduct.country,
+                      vmpProduct.volumeLitre != null ? `${formatNumber(vmpProduct.volumeLitre)} l` : null,
+                      vmpProduct.priceNOK != null ? `kr ${formatNumber(vmpProduct.priceNOK)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                {wineForHit(wines, vmpProduct) && (
+                  <span className="badge">{WINE_STATUS_LABEL[wineForHit(wines, vmpProduct).status]}</span>
+                )}
+              </button>
+            </li>
+          </ul>
+          <p className="hint pad pad-top">Produsent, årgang og alkohol følger ikke med. Fyll inn selv.</p>
+        </section>
+      )}
 
       {offProduct && (
         <section aria-label="Treff i Open Food Facts">
@@ -243,7 +296,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
               );
             })}
           </ul>
-          <p className="hint pad pad-top">Vinmonopolet gir bare navnet. Resten fyller du inn selv.</p>
+          <p className="hint pad pad-top">Navnesøket hos Vinmonopolet gir bare navnet. Resten fyller du inn selv.</p>
         </section>
       )}
     </AddScreen>

@@ -13,6 +13,7 @@
  *
  * Vars (wrangler.toml [vars]):
  *   ALLOWED_ORIGINS    comma-separated list of allowed browser origins (production only)
+ *   BARCODE_LOOKUP     "on" enables GET /barcode; anything else answers 501
  *
  * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH — per-IP budgets.
  * They are the only thing that limits what a holder of the public CLIENT_TOKEN can
@@ -20,7 +21,8 @@
  *
  * Client calls, all with header  Authorization: Bearer <CLIENT_TOKEN>:
  *   GET /search?q=<term>            → Vinmonopolet name search
- *   GET /barcode?ean=<ean>          → 501 barcode_unsupported (the API has no EAN lookup)
+ *   GET /barcode?ean=<ean>          → one product by EAN   → { found, product? }
+ *                                    (unpublished vinmonopolet.no endpoint, see below)
  *   GET /discogs/search?q=<term>    → Discogs release search    → { results: [...] }
  *   GET /discogs/barcode?ean=<ean>  → Discogs barcode search    → { results: [...] }
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
@@ -47,6 +49,13 @@ import { isEan, projectRelease, projectSearchHit, coverImageUrl, safeImageUrl } 
 const VINMONOPOLET_UPSTREAM = "https://apis.vinmonopolet.no/products/v0/details-normal";
 const DISCOGS_API = "https://api.discogs.com";
 
+// The barcode lookup of vinmonopolet.no itself. It is NOT part of the open API and
+// their API terms forbid unpublished APIs; the owner chose to use it for private use.
+// One plain request per lookup: no key, no cookies, no retry, and a refusal (403, 429,
+// bot check) is passed on, never worked around.
+const VINMONOPOLET_BARCODE_UPSTREAM = "https://www.vinmonopolet.no/vmpws/v2/vmp/products/barCodeSearch";
+const BARCODE_USER_AGENT = "VinOgVinyl/1.0 (private wine cellar app)";
+
 // Discogs rejects requests without a descriptive User-Agent.
 const USER_AGENT = "VinOgVinyl/1.0 (+https://github.com/peterhegg/vin-og-vinyl)";
 
@@ -67,7 +76,7 @@ const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH" };
 const VINMONOPOLET_MAX_RESULTS = 25;
 const PRODUCT_ID = /^[A-Za-z0-9_-]{1,20}$/;
 
-const CACHE_SECONDS = { search: 3600, release: 86400, cover: 2592000 };
+const CACHE_SECONDS = { search: 3600, release: 86400, cover: 2592000, barcode: 86400, barcodeMiss: 3600 };
 
 // ---------------------------------------------------------------- CORS & responses
 
@@ -170,6 +179,80 @@ function projectVinmonopolet(data) {
     if (productId || productShortName) out.push({ basic: { productId, productShortName } });
   }
   return out;
+}
+
+// main_category.code → the app's wine types. Unlisted categories get no type.
+const TYPE_BY_MAIN_CATEGORY = new Map([
+  ["rødvin", "Rødvin"],
+  ["hvitvin", "Hvitvin"],
+  ["rosévin", "Rosévin"],
+  ["musserende_vin", "Musserende"],
+  ["sterkvin", "Sterkvin"],
+]);
+
+// Names that really are hyphenated; every other hyphen in a URL slug stands for a space.
+const HYPHENATED = new Set(["Sør-Afrika", "Bosnia-Hercegovina"]);
+
+function slugText(slug) {
+  let text;
+  try {
+    text = decodeURIComponent(slug);
+  } catch {
+    return "";
+  }
+  return (HYPHENATED.has(text) ? text : text.replace(/-/g, " ")).slice(0, 100).trim();
+}
+
+/** "/Land/<country>/<region>/<subregion>/<slug>/p/<code>" → the place names in it. */
+function placeFromPath(path) {
+  const seg = typeof path === "string" ? path.split("/").filter(Boolean) : [];
+  if (seg[0] !== "Land" || seg.at(-2) !== "p") return {};
+  const [country, region, subregion] = seg.slice(1, -3).map(slugText);
+  return { country, region, subregion };
+}
+
+/** Only the fields the app uses, each type-checked. Null when there is no name. */
+function projectBarcodeProduct(p) {
+  const name = typeof p?.name === "string" ? p.name.trim().slice(0, 200) : "";
+  if (!name) return null;
+  const out = { name };
+  if (typeof p.code === "string" && PRODUCT_ID.test(p.code)) out.code = p.code;
+  const type = TYPE_BY_MAIN_CATEGORY.get(p.main_category?.code);
+  if (type) out.type = type;
+  const cl = p.volume?.value;
+  if (Number.isFinite(cl) && cl > 0 && cl <= 10000) out.volumeLitre = Math.round(cl * 10) / 1000;
+  const price = p.price?.value;
+  if (Number.isFinite(price) && price > 0 && price < 1e9) out.priceNOK = price;
+  for (const [key, value] of Object.entries(placeFromPath(p.url))) if (value) out[key] = value;
+  return out;
+}
+
+/** `{ found, product }`, or an error response; `seconds` is how long to cache it. */
+async function barcodeLookup(ean, cors) {
+  const res = await fetch(`${VINMONOPOLET_BARCODE_UPSTREAM}/${ean}?fields=FULL`, {
+    headers: { "User-Agent": BARCODE_USER_AGENT, Accept: "application/json" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(API_TIMEOUT_MS),
+  });
+
+  const isJson = (res.headers.get("Content-Type") || "").includes("json");
+  const data = isJson ? await res.json().catch(() => null) : null;
+
+  if (res.ok && data) {
+    const product = projectBarcodeProduct(data);
+    if (product) return { response: json({ found: true, product }, 200, cors), seconds: CACHE_SECONDS.barcode };
+  }
+  // Only their own "unknown product" answer is a miss: any other 404 means the
+  // endpoint has moved.
+  if (res.status === 404 && data?.errors?.[0]?.type === "UnknownProductError") {
+    return { response: json({ found: false }, 200, cors), seconds: CACHE_SECONDS.barcodeMiss };
+  }
+
+  await logUpstreamFailure("vinmonopolet_barcode", res);
+  // A refusal or a bot check (an HTML page instead of JSON).
+  const blocked =
+    res.status === 403 || res.status === 429 || res.headers.has("cf-mitigated") || (res.ok && !isJson);
+  return { response: json({ error: blocked ? "upstream_blocked" : "upstream_error" }, 502, cors) };
 }
 
 // ---------------------------------------------------------------- Discogs helpers
@@ -375,6 +458,10 @@ async function handle(request, env, ctx, cors) {
     return json({ error: "vinmonopolet_not_configured" }, 503, cors);
   }
 
+  const isBarcode = route.name === "vinmonopolet_barcode";
+  // Checked before the cache, so switching it off also hides what is cached.
+  if (isBarcode && env.BARCODE_LOOKUP !== "on") return json({ error: "barcode_unsupported" }, 501, cors);
+
   // /discogs/cover looks the release up on the API before it fetches the image, so it
   // spends the Discogs token like a search and counts against `api`. Only the
   // token-free CDN fetch is `img`.
@@ -385,7 +472,7 @@ async function handle(request, env, ctx, cors) {
   // data to an unauthorized caller. The key is the path and query alone.
   const cache = caches.default;
   const cacheKey = new Request(new URL(url.pathname + url.search, url.origin).toString(), { method: "GET" });
-  if (isDiscogs) {
+  if (isDiscogs || isBarcode) {
     // A cache that fails is a cache miss, not a failed search.
     const hit = await cache.match(cacheKey).catch(() => undefined);
     if (hit) {
@@ -429,11 +516,12 @@ async function handle(request, env, ctx, cors) {
         return json(projectVinmonopolet(await res.json()), 200, cors);
       }
 
-      case "vinmonopolet_barcode":
-        // The products API has no EAN/barcode parameter. Sending one anyway
-        // either matched nothing or returned the first 25 products of the
-        // catalogue, unrelated to the bottle scanned. Say so honestly instead.
-        return json({ error: "barcode_unsupported" }, 501, cors);
+      case "vinmonopolet_barcode": {
+        const ean = (url.searchParams.get("ean") || "").trim();
+        if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
+        const { response, seconds } = await barcodeLookup(ean, cors);
+        return seconds ? store(response, seconds) : response;
+      }
 
       // ---- Discogs ----
       case "discogs_search":

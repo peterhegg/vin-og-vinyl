@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { proxyJson } from "../shared/proxyClient.js";
+import { safeText, safeNumber } from "../shared/sanitize.js";
+import { WINE_TYPES } from "./wineSchema.js";
 
 /**
  * Vinmonopolet's public "details-normal" endpoint only returns an index —
@@ -19,6 +21,39 @@ export function mapProduct(p) {
     name,
     vinmonopoletUrl: id ? `https://www.vinmonopolet.no/p/${encodeURIComponent(id)}` : null,
   };
+}
+
+/** Map the Worker's barcode answer onto wine-form fields; only what it actually knows. */
+export function mapBarcodeProduct(p) {
+  if (!p || typeof p !== "object") return null;
+  const name = safeText(p.name, 300);
+  if (!name) return null;
+  const id = safeText(p.code, 20);
+  const out = { ...(id ? mapProduct({ basic: { productId: id, productShortName: name } }) : { name }) };
+  if (WINE_TYPES.includes(p.type)) out.type = p.type;
+  for (const key of ["country", "region", "subregion"]) {
+    const value = safeText(p[key], 100);
+    if (value) out[key] = value;
+  }
+  const volumeLitre = safeNumber(p.volumeLitre, { min: 0.01, max: 100 });
+  if (volumeLitre != null) out.volumeLitre = volumeLitre;
+  const priceNOK = safeNumber(p.priceNOK, { min: 0.01, max: 1e9 });
+  if (priceNOK != null) out.priceNOK = priceNOK;
+  return out;
+}
+
+/**
+ * One barcode at Vinmonopolet, through the Worker. Resolves to the form fields, or
+ * null when the code is unknown there or the lookup is switched off.
+ */
+export async function lookupVinmonopoletBarcode(ean, signal) {
+  try {
+    const data = await proxyJson("barcode", { ean }, signal);
+    return data?.found ? mapBarcodeProduct(data.product) : null;
+  } catch (e) {
+    if (e.code === 501 || e.code === "not_configured") return null;
+    throw e;
+  }
 }
 
 /** Extract the product array from whatever shape the API/proxy returns. */
@@ -59,10 +94,6 @@ export function useVinmonopolet() {
   }, []);
 
   const search = useCallback((term) => run("search", { q: term }), [run]);
-  // No barcode lookup: the products API has no EAN parameter, and the deployed
-  // Worker may still answer one with unrelated products (K-04). Scans are
-  // matched against the user's own wines instead (WineAdd).
-
   const clear = useCallback(() => {
     abortRef.current?.abort();
     setResults([]);
