@@ -46,3 +46,17 @@ Felles underlag for øktene i runde 2. Hovedøkten eier fila.
 - Commit, push og `wrangler deploy` (etter `docs/DEPLOY.md`) har stående tillatelse. Kontroller live.
 - Ingen datatap: endringer i IndexedDB, eksport/import og «Slå sammen» testes med gamle data.
 - Avslutt med kort rapport: hva virker, commit, hva er ikke testet.
+
+## Etter skissene (brukerens tilbakemelding, gitt i økt Q) — går foran tabellen over
+
+- Overordnet: ser veldig bra ut.
+- Flasker: spørsmålet skal hete «Hvor mange flasker skal du kjøpe inn?» (ikke «Av dem kjøpes inn»/«I alt»).
+  Avkryssing: «Hent fra Vinkjelleren», «Hent fra listen» (vurderte viner), «Finn nye fra Vinmonopolet».
+  «Ta med fra ønskelisten» fjernes.
+- Stemning: flere kan velges og ordnes i den rekkefølgen kvelden skal gå.
+- Ferdig plan: kunne legge til viner og plater etterpå (f.eks. gjesteønsker), plasseres der de passer best;
+  dra plater opp og ned; tidene kan slås av/fjernes.
+- Bunnlinja: ingen egen «Søk»-fane; «Legg til» dekker søk for både vin og vinyl.
+- «Høy score» = 7 og oppover (erstatter valg 11).
+- Ønskeviner: med i planen merket «må kjøpes» når de ikke finnes i Vinkjelleren.
+- AI-tak: 10 planer per dag, 40 per måned.
