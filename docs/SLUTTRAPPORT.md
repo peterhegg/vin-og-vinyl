@@ -29,3 +29,4 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 6. Foto-gjenkjenning: Anthropic-konto, kreditt, `ANTHROPIC_API_KEY` som Worker-secret og ditt ja til deploy (se `docs/analysis/H-foto-synk.md`).
 7. Automatisk synk (trinn 2): ditt ja og en Worker-deploy.
 8. Vite-oppgradering til 8.1.7 eller nyere (Q1-07): krever nedlasting.
+9. Slette den gamle Workeren `vinkjeller-proxy` (svarer fortsatt, har gammel kode uten sperre; appen bruker `vin-og-vinyl-proxy`). Krever ditt ja.
