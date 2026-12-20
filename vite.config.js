@@ -26,6 +26,8 @@ export default defineConfig(({ mode, command }) => {
   requireProxyUrl(mode, command);
   return {
     base: "/vin-og-vinyl/",
+    // The barcode decoder runs in a module worker (see src/shared/barcode/).
+    worker: { format: "es" },
     plugins: [
       react(),
       VitePWA({
@@ -33,6 +35,11 @@ export default defineConfig(({ mode, command }) => {
         strategies: "injectManifest",
         srcDir: "src",
         filename: "sw.js",
+        // Precache the barcode decoder's WebAssembly too, so scanning works offline.
+        injectManifest: {
+          globPatterns: ["**/*.{js,css,html,wasm}"],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        },
         manifest: {
           name: "Vin og vinyl",
           short_name: "Vin og vinyl",

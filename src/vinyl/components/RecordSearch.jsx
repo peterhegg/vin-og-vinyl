@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useDiscogs, mapReleaseToRecord, hitSummary, splitCombinedTitle } from "../useDiscogs.js";
 import { filterAndSortRecords } from "../useRecordDB.js";
 import { RECORD_STATUS, musicYear } from "../recordSchema.js";
-import { barcodeSupported } from "../../shared/useBarcode.js";
 import { recordsByBarcode, recordForHit } from "../../shared/localMatch.js";
 import BarcodeScanner from "../../shared/components/BarcodeScanner.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
@@ -44,9 +43,12 @@ export default function RecordSearch({ records, onSelect, onManual, onOpenExisti
     search(q);
   };
 
+  // Own shelf first; only an unknown code costs a Discogs lookup.
   const handleBarcode = async (ean) => {
     setNotFound(false);
+    clear();
     setLookup({ kind: "scan", ean });
+    if (recordsByBarcode(records, ean).length) return;
     const hits = await lookupByBarcode(ean);
     if (!hits.length) setNotFound(true);
   };
@@ -116,8 +118,7 @@ export default function RecordSearch({ records, onSelect, onManual, onOpenExisti
           className="btn btn-ghost"
           aria-label="Skann strekkode"
           onClick={() => setScanning(true)}
-          disabled={!barcodeSupported}
-          title={barcodeSupported ? "Skann strekkode" : "Ikke støttet i denne nettleseren"}
+          title="Skann strekkode"
         >
           📷
         </button>
@@ -127,12 +128,10 @@ export default function RecordSearch({ records, onSelect, onManual, onOpenExisti
       </form>
 
       <div aria-live="polite" className="stack-sm">
-        {scannedEan && local.length > 0 && (
-          <p className="hint" style={{ margin: 0 }}>Du har denne i samlingen.</p>
-        )}
-        {scannedEan && local.length === 0 && (
+        {scannedEan && (
           <p className="hint" style={{ margin: 0 }}>
-            Ingen plate i samlingen har strekkoden {scannedEan}.
+            Strekkode lest: <strong style={{ color: "var(--text)" }}>{scannedEan}</strong>.{" "}
+            {local.length > 0 ? "Du har denne i samlingen." : "Ingen plate i samlingen har denne koden."}
           </p>
         )}
       </div>
@@ -148,7 +147,11 @@ export default function RecordSearch({ records, onSelect, onManual, onOpenExisti
         {error && <p className="error-text">{searchErrorText(error, "Discogs")}</p>}
         {loading && <p className="hint">Søker…</p>}
         {pickingId != null && <p className="hint">Henter utgivelsen…</p>}
-        {notFound && !error && <p className="hint">Discogs fant ingen plate med den strekkoden.</p>}
+        {notFound && !error && (
+          <p className="hint">
+            Discogs fant ingen plate med den strekkoden. Legg inn plata selv — strekkoden er fylt inn.
+          </p>
+        )}
       </div>
 
       {results.length > 0 && (

@@ -1,163 +1,455 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createDecoder } from "./barcode/decoder.js";
 
-const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"];
+// Live barcode scanning from the rear camera.
+//
+// What used to go wrong, and what this does instead:
+// - Only the browser's BarcodeDetector was used; when it read nothing the loop
+//   just kept going. Now ZXing (bundled, offline) and the browser's detector
+//   take turns, every read is check-digit verified, and failures are counted
+//   and shown (diagnostics).
+// - The torch came on by itself and glared on bottles and shrink-wrap. It is
+//   now a switch, off by default.
+// - facingMode "environment" can pick an ultra-wide lens that cannot focus up
+//   close. The main rear camera is chosen by name and remembered, the user can
+//   switch lens and zoom.
+// - Only a cropped, upscaled patch was read. Frames now alternate between the
+//   whole picture (downscaled) and the guide box at full resolution.
+// - A dead stream or a trip to the background left a black screen. The stream
+//   is watched, stopped when the app is hidden, and restarted on return, with a
+//   "Start på nytt" button when that fails.
 
-export const barcodeSupported =
-  typeof window !== "undefined" && "BarcodeDetector" in window;
+export const cameraSupported =
+  typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+
+const CAMERA_KEY = "vin-og-vinyl.scannerCameraId";
+const FRAME_INTERVAL_MS = 120; // pause between decode attempts
+const FULL_MAX_WIDTH = 1280; // whole-frame reads are downscaled to this
+// The guide box (.scanner-frame: inset 30% 12%), loosened a little.
+const BOX = { x: 0.08, y: 0.24, w: 0.84, h: 0.52 };
+const STALL_MS = 4000; // no new video frame for this long = dead camera
+
+function readStoredCamera() {
+  try {
+    return window.localStorage.getItem(CAMERA_KEY);
+  } catch {
+    return null;
+  }
+}
+function storeCamera(id) {
+  try {
+    if (id) window.localStorage.setItem(CAMERA_KEY, id);
+  } catch {
+    /* advisory only */
+  }
+}
 
 /**
- * Live barcode scanning via the BarcodeDetector API (Android Chrome).
- * Attach `videoRef` to a <video> element, call start(), and receive the
- * first EAN through onDetected. Scanning stops automatically on a hit.
+ * Rear cameras, best first. Android Chrome labels them "camera2 0, facing
+ * back", "camera2 2, facing back", …: the lowest number is the main lens, the
+ * others are usually ultra-wide, tele or macro.
  */
-// Matches the visual guide box (.scanner-frame CSS: inset 30% 12%), slightly
-// loosened so a barcode near the edge of the box isn't cropped out.
-const CROP_TOP_BOTTOM = 0.22;
-const CROP_LEFT_RIGHT = 0.08;
-const ZOOM_SCALE = 1.6;
-// Detecting on every animation frame (~60/sec) repeatedly allocates a large
-// zoomed canvas and can overload the camera pipeline on weaker devices,
-// causing the stream to be killed mid-scan. A held-still barcode doesn't
-// need 60 attempts/sec — throttle actual decode attempts to ~6/sec.
-const DETECT_INTERVAL_MS = 160;
+export function rankRearCameras(devices) {
+  const video = devices.filter((d) => d.kind === "videoinput");
+  const rear = video.filter((d) => /back|rear|environment|bak/i.test(d.label));
+  const list = rear.length ? rear : video;
+  const num = (d) => {
+    const m = /camera2?\s*(\d+)/i.exec(d.label);
+    return m ? Number(m[1]) : 99;
+  };
+  const penalty = (d) => (/wide|ultra|tele|macro|depth|zoom/i.test(d.label) ? 1 : 0);
+  return list.slice().sort((a, b) => penalty(a) - penalty(b) || num(a) - num(b));
+}
 
+function errorKind(e) {
+  const name = e?.name || "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "permission";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "no_camera";
+  if (name === "NotReadableError" || name === "AbortError") return "busy";
+  if (e?.message === "camera_stream_ended" || e?.message === "camera_stalled") return "stopped";
+  if (e?.message === "unsupported") return "unsupported";
+  return "other";
+}
+
+/**
+ * `onDetected({ code, format })` is called once per successful read; scanning
+ * stops first. Attach `videoRef` to a <video>.
+ */
 export function useBarcode({ onDetected } = {}) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const rafRef = useRef(null);
-  const detectorRef = useRef(null);
-  const canvasRef = useRef(null);
-  const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState(null);
+  const timerRef = useRef(null);
+  const decoderRef = useRef(null); // the started decoder, once ready
+  const decoderPromiseRef = useRef(null); // one start at a time, shared by all callers
+  const mountedRef = useRef(false);
+  const canvasesRef = useRef({}); // one per frame shape, so sizes are not reallocated every frame
+  const runRef = useRef(0); // bumps on every start/stop; stale loops see a mismatch and quit
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
 
-  const stop = useCallback(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
+  const [status, setStatus] = useState("idle"); // idle | starting | scanning | paused | error
+  const pausedRef = useRef(false); // hidden mid-scan: restart on return
+  const [error, setError] = useState(null); // { kind, code, message }
+  const [controls, setControls] = useState({ torch: false, zoom: null, cameras: [] });
+  const [torchOn, setTorchOn] = useState(false);
+  const [zoom, setZoomState] = useState(null);
+  // ZXing did not start (e.g. an old page after an app update asks for a file
+  // that is gone): scanning falls back to the browser's detector, if any.
+  const [decoderIssue, setDecoderIssue] = useState(null);
+
+  // Counters live in a ref: they change ~8 times a second and must not re-render.
+  const diag = useRef({
+    decoder: "starter…",
+    decoderNote: null,
+    camera: null,
+    resolution: null,
+    focus: null,
+    attempts: 0,
+    lastError: null,
+    lastRead: null,
+    lastDecodeMs: null,
+    startedAt: null,
+  });
+
+  const stopStream = useCallback(() => {
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
     if (videoRef.current) videoRef.current.srcObject = null;
-    setScanning(false);
   }, []);
 
-  const start = useCallback(async () => {
-    setError(null);
-    if (!barcodeSupported) {
-      setError(new Error("unsupported"));
-      return;
+  const stop = useCallback(() => {
+    runRef.current++;
+    stopStream();
+    setStatus("idle");
+  }, [stopStream]);
+
+  const fail = useCallback(
+    (e) => {
+      runRef.current++;
+      stopStream();
+      diag.current.lastError = e?.name ? `${e.name}: ${e.message}` : String(e?.message || e);
+      setError({ kind: errorKind(e), code: e?.message ?? null, message: diag.current.lastError });
+      setStatus("error");
+    },
+    [stopStream]
+  );
+
+  // Callers that ask while a start is under way share it: two starts would
+  // leave a second worker running that nothing ever stops.
+  const ensureDecoder = useCallback(() => {
+    if (!decoderPromiseRef.current) {
+      const p = createDecoder().then((dec) => {
+        if (!mountedRef.current || decoderPromiseRef.current !== p) {
+          dec?.dispose(); // unmounted while starting
+          return null;
+        }
+        if (!dec) decoderPromiseRef.current = null; // let "Start på nytt" try again
+        decoderRef.current = dec;
+        setDecoderIssue(dec?.fallbackReason ?? (dec ? null : "none"));
+        diag.current.decoder = dec ? dec.name : "ingen";
+        diag.current.decoderNote = dec?.fallbackReason ? `ZXing startet ikke: ${dec.fallbackReason}` : null;
+        return dec;
+      });
+      decoderPromiseRef.current = p;
     }
-    try {
-      if (!detectorRef.current) {
-        // Only request formats the device actually supports.
-        let formats = FORMATS;
-        try {
-          const supported = await window.BarcodeDetector.getSupportedFormats();
-          formats = FORMATS.filter((f) => supported.includes(f));
-          if (!formats.length) formats = FORMATS;
-        } catch {
-          /* keep default formats */
-        }
-        detectorRef.current = new window.BarcodeDetector({ formats });
-      }
+    return decoderPromiseRef.current;
+  }, []);
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "environment",
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          // Helps close-range barcode focus on phones that support it; ignored elsewhere.
-          advanced: [{ focusMode: "continuous" }],
-        },
-        audio: false,
-      });
-      streamRef.current = stream;
-      // If the OS/browser kills the camera pipeline mid-scan (e.g. resource
-      // pressure), the track fires "ended" instead of throwing — surface it
-      // instead of silently going black.
-      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
-        setError(new Error("camera_stream_ended"));
-        stop();
-      });
-      const video = videoRef.current;
-      if (!video) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      video.srcObject = stream;
-      video.setAttribute("playsinline", "true");
-      await video.play();
-      setScanning(true);
+  /** Grab the current frame, alternating whole picture and guide box. */
+  const grabFrame = useCallback((video, whole) => {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const key = whole ? "whole" : "box";
+    const canvas = (canvasesRef.current[key] ??= document.createElement("canvas"));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    let sx = 0, sy = 0, sw = vw, sh = vh, scale = Math.min(1, FULL_MAX_WIDTH / vw);
+    if (!whole) {
+      sx = Math.round(vw * BOX.x);
+      sy = Math.round(vh * BOX.y);
+      sw = Math.round(vw * BOX.w);
+      sh = Math.round(vh * BOX.h);
+      scale = 1;
+    }
+    const w = Math.round(sw * scale);
+    const h = Math.round(sh * scale);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  }, []);
 
-      // Turn on the flash automatically if the device supports it — low
-      // contrast/lighting is one of the main reasons real-world barcode
-      // decoding fails even when the format is supported.
-      try {
-        const track = stream.getVideoTracks()[0];
-        if (track?.getCapabilities?.().torch) {
-          await track.applyConstraints({ advanced: [{ torch: true }] });
-        }
-      } catch {
-        /* no torch on this device, or the constraint was refused */
-      }
-
-      if (!canvasRef.current) canvasRef.current = document.createElement("canvas");
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-
-      let lastDetectAt = 0;
+  const loop = useCallback(
+    (run) => {
+      // Frames cycle through whole picture / guide box × each decoder.
+      let frameNo = 0;
+      let lastTime = -1;
+      let lastProgressAt = performance.now();
       const tick = async () => {
-        if (!streamRef.current || !videoRef.current) return;
-        const now = performance.now();
-        if (now - lastDetectAt < DETECT_INTERVAL_MS) {
-          rafRef.current = requestAnimationFrame(tick);
+        if (run !== runRef.current) return;
+        const video = videoRef.current;
+        const dec = decoderRef.current;
+        if (!video || !dec) return;
+
+        // Stall watchdog: the stream can stay "live" while no frames arrive.
+        if (video.currentTime !== lastTime) {
+          lastTime = video.currentTime;
+          lastProgressAt = performance.now();
+        } else if (performance.now() - lastProgressAt > STALL_MS) {
+          fail(new Error("camera_stalled"));
           return;
         }
-        lastDetectAt = now;
+
         try {
-          const vw = videoRef.current.videoWidth;
-          const vh = videoRef.current.videoHeight;
-          let target = videoRef.current;
-
-          // Digitally "zoom" into the guide-box area: crop out the margins
-          // and scale up, giving the decoder more pixels-per-bar on a
-          // barcode that's small, angled, or on a curved bottle surface.
-          if (vw && vh) {
-            const cropX = vw * CROP_LEFT_RIGHT;
-            const cropY = vh * CROP_TOP_BOTTOM;
-            const cropW = vw - cropX * 2;
-            const cropH = vh - cropY * 2;
-            canvas.width = cropW * ZOOM_SCALE;
-            canvas.height = cropH * ZOOM_SCALE;
-            ctx.drawImage(videoRef.current, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-            target = canvas;
+          const whole = frameNo % 2 === 0;
+          const engine = Math.floor(frameNo / 2) % dec.engineCount;
+          frameNo++;
+          const frame = grabFrame(video, whole);
+          if (frame) {
+            const t0 = performance.now();
+            diag.current.attempts++;
+            const hit = await dec.decode(frame, { engine });
+            diag.current.lastDecodeMs = Math.round(performance.now() - t0);
+            if (run !== runRef.current) return;
+            if (hit) {
+              diag.current.lastRead = `${hit.code} (${hit.format}, ${hit.engine}, ${whole ? "hele bildet" : "rammen"})`;
+              runRef.current++;
+              stopStream();
+              setStatus("idle");
+              onDetectedRef.current?.(hit);
+              return;
+            }
           }
-
-          // No per-frame state updates here: this runs ~6 times a second, and a
-          // setState on every pass re-rendered the whole overlay for nothing.
-          const codes = await detectorRef.current.detect(target);
-          const hit = codes.find((c) => /^\d{8,14}$/.test(c.rawValue));
-          if (hit) {
-            stop();
-            onDetectedRef.current?.(hit.rawValue);
+        } catch (e) {
+          diag.current.lastError = String(e?.message || e);
+          // Every decoder has died (e.g. the worker crashed): say so instead
+          // of showing a live picture that can never read anything.
+          if (e?.message === "no_decoder" && run === runRef.current) {
+            fail(e);
             return;
           }
-        } catch {
-          /* transient decode error — keep scanning */
         }
-        rafRef.current = requestAnimationFrame(tick);
+        if (run === runRef.current) timerRef.current = setTimeout(tick, FRAME_INTERVAL_MS);
       };
-      rafRef.current = requestAnimationFrame(tick);
+      tick();
+    },
+    [fail, grabFrame, stopStream]
+  );
+
+  const openStream = useCallback(async (deviceId) => {
+    const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const video = deviceId
+      ? { ...base, deviceId: { exact: deviceId } }
+      : { ...base, facingMode: { ideal: "environment" } };
+    return navigator.mediaDevices.getUserMedia({ video, audio: false });
+  }, []);
+
+  const start = useCallback(
+    async (deviceId = null) => {
+      const run = ++runRef.current;
+      stopStream();
+      setError(null);
+      setStatus("starting");
+      setTorchOn(false);
+      if (!cameraSupported) {
+        fail(new Error("unsupported"));
+        return;
+      }
+      try {
+        const decoderPromise = ensureDecoder();
+        const wanted = deviceId || readStoredCamera();
+        let stream;
+        try {
+          stream = await openStream(wanted);
+        } catch (e) {
+          // A remembered camera can disappear (other phone, restored backup of settings).
+          if (!wanted || e?.name === "NotAllowedError") throw e;
+          stream = await openStream(null);
+        }
+        if (run !== runRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        // Labels are only readable after permission: now pick the main lens.
+        let cameras = [];
+        try {
+          cameras = rankRearCameras(await navigator.mediaDevices.enumerateDevices());
+        } catch {
+          /* keep whatever we got */
+        }
+        const current = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+        if (!deviceId && !wanted && cameras[0] && current && cameras[0].deviceId !== current) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = await openStream(cameras[0].deviceId);
+          if (run !== runRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+        }
+
+        streamRef.current = stream;
+        const track = stream.getVideoTracks()[0];
+        track?.addEventListener("ended", () => {
+          if (run === runRef.current) fail(new Error("camera_stream_ended"));
+        });
+
+        const caps = track?.getCapabilities?.() ?? {};
+        const settings = track?.getSettings?.() ?? {};
+        storeCamera(settings.deviceId);
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+        }
+        const zoomCap =
+          caps.zoom && Number.isFinite(caps.zoom.max) && caps.zoom.max > (caps.zoom.min ?? 1)
+            ? { min: caps.zoom.min ?? 1, max: caps.zoom.max, step: caps.zoom.step || 0.1 }
+            : null;
+        setControls({ torch: Boolean(caps.torch), zoom: zoomCap, cameras });
+        setZoomState(zoomCap ? settings.zoom ?? zoomCap.min : null);
+
+        const v = videoRef.current;
+        if (!v) {
+          stopStream();
+          return;
+        }
+        v.srcObject = stream;
+        v.setAttribute("playsinline", "true");
+        v.muted = true;
+        await v.play();
+
+        Object.assign(diag.current, {
+          camera: track?.label || "ukjent",
+          resolution: `${v.videoWidth}×${v.videoHeight}`,
+          focus: settings.focusMode ?? (caps.focusMode ? caps.focusMode.join("/") : "ukjent"),
+          startedAt: Date.now(),
+        });
+
+        const dec = await decoderPromise;
+        if (run !== runRef.current) return;
+        if (!dec) {
+          fail(new Error("no_decoder"));
+          return;
+        }
+        setStatus("scanning");
+        loop(run);
+      } catch (e) {
+        if (run === runRef.current) fail(e);
+      }
+    },
+    [ensureDecoder, fail, loop, openStream, stopStream]
+  );
+
+  const setTorch = useCallback(async (on) => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: on }] });
+      setTorchOn(on);
     } catch (e) {
-      setError(e);
-      stop();
+      diag.current.lastError = `torch: ${e?.message || e}`;
     }
-  }, [stop]);
+  }, []);
 
-  // Clean up camera on unmount.
-  useEffect(() => stop, [stop]);
+  const setZoom = useCallback(async (z) => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: z }] });
+      setZoomState(z);
+    } catch (e) {
+      diag.current.lastError = `zoom: ${e?.message || e}`;
+    }
+  }, []);
 
-  return { supported: barcodeSupported, scanning, error, videoRef, start, stop };
+  const switchCamera = useCallback(() => {
+    const list = controls.cameras;
+    if (list.length < 2) return;
+    const current = streamRef.current?.getVideoTracks()[0]?.getSettings?.().deviceId;
+    const i = list.findIndex((c) => c.deviceId === current);
+    start(list[(i + 1) % list.length].deviceId);
+  }, [controls.cameras, start]);
+
+  // Stop the camera while the app is hidden (Android may kill it anyway), and
+  // pick up again on return.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (streamRef.current) {
+          runRef.current++;
+          stopStream();
+          pausedRef.current = true;
+          setStatus("paused");
+        }
+      } else if (pausedRef.current) {
+        pausedRef.current = false;
+        start();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [start, stopStream]);
+
+  // Release camera and worker on unmount (also one still starting).
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      runRef.current++;
+      stopStream();
+      const pending = decoderPromiseRef.current;
+      decoderPromiseRef.current = null;
+      decoderRef.current = null;
+      pending?.then((dec) => dec?.dispose());
+    };
+  }, [stopStream]);
+
+  /** Decode a still picture (the "take a photo" fallback). */
+  const decodeImage = useCallback(
+    async (file) => {
+      const dec = await ensureDecoder();
+      if (!dec) throw new Error("no_decoder");
+      const bitmap = await createImageBitmap(file);
+      try {
+        // Big enough for thin bars, small enough to decode in reasonable time.
+        const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        diag.current.attempts++;
+        const hit = await dec.decodeAll(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        if (hit) diag.current.lastRead = `${hit.code} (${hit.format}, ${hit.engine}, bilde)`;
+        return hit;
+      } finally {
+        bitmap.close?.();
+      }
+    },
+    [ensureDecoder]
+  );
+
+  const getDiagnostics = useCallback(() => ({ ...diag.current }), []);
+
+  return {
+    videoRef,
+    status,
+    error,
+    controls,
+    torchOn,
+    zoom,
+    decoderIssue,
+    start,
+    stop,
+    setTorch,
+    setZoom,
+    switchCamera,
+    decodeImage,
+    getDiagnostics,
+  };
 }

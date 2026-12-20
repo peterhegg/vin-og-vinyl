@@ -1,81 +1,331 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBarcode } from "../useBarcode.js";
+import { productCodeProblem, validateProductCode } from "../barcode/ean.js";
 
-/** Full-screen camera overlay. Calls onDetected(ean) once, then onClose(). */
+const HELP_AFTER_MS = 8000;
+
+const ERROR_TEXT = {
+  permission:
+    "Appen har ikke lov til å bruke kameraet. Gi tillatelse for siden i nettleseren, eller ta bilde eller skriv tallene.",
+  no_camera: "Fant ikke noe kamera. Ta bilde eller skriv tallene.",
+  busy: "Kameraet er opptatt av en annen app. Lukk den og trykk «Start på nytt».",
+  stopped: "Kameraet stoppet. Trykk «Start på nytt».",
+  unsupported: "Nettleseren gir ikke tilgang til kameraet her. Ta bilde eller skriv tallene.",
+  other: "Kameraet startet ikke.",
+};
+
+function errorText(error) {
+  if (!error) return null;
+  if (error.code === "no_decoder") {
+    return "Strekkodeleseren startet ikke. Skriv tallene, eller åpne Diagnostikk.";
+  }
+  return ERROR_TEXT[error.kind] ?? ERROR_TEXT.other;
+}
+
+const zoomSteps = (cap) =>
+  cap ? [1, 1.5, 2, 3].filter((z) => z >= cap.min - 1e-6 && z <= cap.max + 1e-6) : [];
+
+/**
+ * Full-screen scanner. Three ways in: the live camera, a photo of the barcode,
+ * or typing the digits under it. Calls `onDetected(code, { format, source })`
+ * once with a check-digit-verified code, then `onClose()`.
+ */
 export default function BarcodeScanner({ onDetected, onClose }) {
-  const { supported, scanning, error, videoRef, start, stop } = useBarcode({
-    onDetected: (ean) => {
-      onDetected(ean);
+  const [mode, setMode] = useState("camera"); // camera | manual
+  const [message, setMessage] = useState(null); // photo result / hints
+  const [busyPhoto, setBusyPhoto] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showDiag, setShowDiag] = useState(false);
+  const [diag, setDiag] = useState(null);
+  const [typed, setTyped] = useState("");
+  const [typedError, setTypedError] = useState(null);
+  const doneRef = useRef(false);
+  const overlayRef = useRef(null);
+  const photoRef = useRef(null);
+
+  const finish = useCallback(
+    (hit, source) => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      navigator.vibrate?.(60);
+      onDetected(hit.code, { format: hit.format, source });
       onClose();
     },
-  });
-  const closeBtnRef = useRef(null);
+    [onDetected, onClose]
+  );
 
+  const scanner = useBarcode({ onDetected: (hit) => finish(hit, "camera") });
+  const { videoRef, status, error, controls, torchOn, zoom, decoderIssue, start, stop, getDiagnostics } = scanner;
+
+  // Camera on in camera mode, off while typing.
   useEffect(() => {
-    if (supported) start();
-    closeBtnRef.current?.focus();
-    return () => stop();
+    if (mode === "camera") start();
+    else stop();
+    // start/stop are stable; re-run only when the mode changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported]);
+  }, [mode]);
 
+  // Offer help when nothing has been read for a while.
+  useEffect(() => {
+    setShowHelp(false);
+    if (status !== "scanning") return undefined;
+    const t = setTimeout(() => setShowHelp(true), HELP_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [status]);
+
+  // Diagnostics are read from a ref twice a second, only while shown.
+  useEffect(() => {
+    if (!showDiag) return undefined;
+    const tick = () => setDiag(getDiagnostics());
+    tick();
+    const t = setInterval(tick, 500);
+    return () => clearInterval(t);
+  }, [showDiag, getDiagnostics]);
+
+  // Escape closes; Tab stays inside the dialog.
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
-      // Only the close button is focusable; keep Tab from reaching the page behind.
-      if (e.key === "Tab") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        closeBtnRef.current?.focus();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !overlayRef.current) return;
+      const items = [...overlayRef.current.querySelectorAll("button, input, [tabindex='0']")].filter(
+        (el) => !el.disabled && el.offsetParent !== null
+      );
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  const onPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusyPhoto(true);
+    setMessage("Leser bildet…");
+    try {
+      const hit = await scanner.decodeImage(file);
+      if (hit) finish(hit, "photo");
+      else {
+        setMessage(
+          "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn — eller skriv tallene."
+        );
+      }
+    } catch (err) {
+      setMessage(
+        err?.message === "no_decoder"
+          ? "Strekkodeleseren startet ikke. Skriv tallene i stedet."
+          : "Klarte ikke å åpne bildet. Prøv igjen, eller skriv tallene."
+      );
+    } finally {
+      setBusyPhoto(false);
+    }
+  };
+
+  const submitTyped = (e) => {
+    e.preventDefault();
+    const problem = productCodeProblem(typed);
+    if (problem) {
+      setTypedError(problem);
+      return;
+    }
+    finish(validateProductCode(typed), "typed");
+  };
+
+  // After a refusal the user may have allowed the camera in site settings: let them retry.
+  const restartable = status === "error" && error?.kind !== "unsupported";
+
   return (
-    <div
-      className="scanner-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Skann strekkode"
-    >
-      <div className="scanner-stage">
-        {supported ? (
+    <div className="scanner-overlay" role="dialog" aria-modal="true" aria-label="Skann strekkode" ref={overlayRef}>
+      {mode === "camera" ? (
+        <div className="scanner-stage">
           <video ref={videoRef} className="scanner-video" muted playsInline />
-        ) : (
-          <div style={{ padding: "var(--sp-5)", color: "var(--text)" }}>
-            <p>Strekkodeskanning virker foreløpig kun i Chrome på Android.</p>
-            <p className="hint">Bruk søk eller «Legg til manuelt» i stedet.</p>
+          {status === "scanning" && <div className="scanner-frame" aria-hidden="true" />}
+
+          <div className="scanner-status" aria-live="polite">
+            {status === "starting" && <p>Starter kamera…</p>}
+            {status === "scanning" && !showHelp && <p>Hold strekkoden innenfor rammen</p>}
+            {status === "scanning" && showHelp && (
+              <p>
+                Får du den ikke lest? Hold telefonen 15–20 cm unna og prøv 2× zoom, slå på lommelykten ved
+                dårlig lys — eller ta bilde eller skriv tallene.
+              </p>
+            )}
+            {status === "paused" && <p>Kameraet er satt på pause.</p>}
+            {status === "error" && !(error?.code === "no_decoder" && decoderIssue) && (
+              <p role="alert">{errorText(error)}</p>
+            )}
+            {decoderIssue && (
+              <>
+                <p role={decoderIssue === "none" ? "alert" : undefined}>
+                  {decoderIssue === "none"
+                    ? "Strekkodeleseren ble ikke lastet. Skriv tallene, eller last inn appen på nytt."
+                    : "Den innebygde strekkodeleseren ble ikke lastet, så telefonens egen brukes."}{" "}
+                  Det skjer gjerne rett etter en oppdatering av appen.
+                </p>
+                <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+                  Last inn appen på nytt
+                </button>
+              </>
+            )}
+            {message && <p role="status">{message}</p>}
+            {(restartable || status === "paused") && (
+              <button type="button" className="btn btn-primary" onClick={() => start()}>
+                Start på nytt
+              </button>
+            )}
           </div>
-        )}
-        {supported && scanning && <div className="scanner-frame" aria-hidden="true" />}
-        {error && supported && (
-          <p className="error-text" role="alert" style={{ position: "absolute", bottom: 24, left: 16, right: 16 }}>
-            {error.message === "camera_stream_ended"
-              ? "Kamerastrømmen stoppet uventet. Trykk Avbryt og prøv skann-knappen igjen."
-              : "Fikk ikke tilgang til kamera. Sjekk tillatelser."}
-          </p>
-        )}
-        {scanning && (
-          <p
-            className="hint"
-            style={{
-              position: "absolute",
-              bottom: 12,
-              left: 16,
-              right: 16,
-              textAlign: "center",
-              color: "rgba(255,255,255,0.8)",
+
+          {status === "scanning" && (controls.torch || controls.zoom || controls.cameras.length > 1) && (
+            <div className="scanner-controls">
+              {controls.torch && (
+                <button
+                  type="button"
+                  className={`chip${torchOn ? " chip--on" : ""}`}
+                  aria-pressed={torchOn}
+                  onClick={() => scanner.setTorch(!torchOn)}
+                >
+                  Lommelykt
+                </button>
+              )}
+              {zoomSteps(controls.zoom).map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  className={`chip${Math.abs((zoom ?? 1) - z) < 0.05 ? " chip--on" : ""}`}
+                  aria-pressed={Math.abs((zoom ?? 1) - z) < 0.05}
+                  aria-label={`Zoom ${String(z).replace(".", ",")} ganger`}
+                  onClick={() => scanner.setZoom(z)}
+                >
+                  {String(z).replace(".", ",")}×
+                </button>
+              ))}
+              {controls.cameras.length > 1 && (
+                <button type="button" className="chip" onClick={scanner.switchCamera}>
+                  Bytt kamera
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <form className="scanner-stage scanner-panel" onSubmit={submitTyped} noValidate>
+          <label htmlFor="typed-code" className="scanner-panel-label">
+            Tallene under strekkoden
+          </label>
+          <input
+            id="typed-code"
+            className="input"
+            inputMode="numeric"
+            autoComplete="off"
+            autoFocus
+            placeholder="f.eks. 7012345678901"
+            value={typed}
+            aria-invalid={typedError ? true : undefined}
+            aria-describedby={typedError ? "typed-code-error" : undefined}
+            onChange={(e) => {
+              setTyped(e.target.value.replace(/[^\d ]/g, ""));
+              setTypedError(null);
             }}
+          />
+          {typedError && (
+            <p id="typed-code-error" className="error-text" role="alert" style={{ margin: 0 }}>
+              {typedError}
+            </p>
+          )}
+          <button type="submit" className="btn btn-primary">
+            Bruk koden
+          </button>
+          <button type="button" className="btn-link" onClick={() => setMode("camera")}>
+            Tilbake til kameraet
+          </button>
+        </form>
+      )}
+
+      {showDiag && <Diagnostics diag={diag} controls={controls} zoom={zoom} torchOn={torchOn} status={status} />}
+
+      <div className="scanner-actions stack-sm">
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ flex: 1 }}
+            disabled={busyPhoto}
+            onClick={() => photoRef.current?.click()}
           >
-            Hold strekkoden innenfor rammen
-          </p>
-        )}
-      </div>
-      <div className="scanner-actions">
-        <button ref={closeBtnRef} type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={onClose}>
+            Ta bilde
+          </button>
+          {mode === "camera" && (
+            <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setMode("manual")}>
+              Skriv tallene
+            </button>
+          )}
+        </div>
+        <input
+          ref={photoRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={onPhoto}
+        />
+        <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={onClose}>
           Avbryt
+        </button>
+        <button
+          type="button"
+          className="btn-link scanner-diag-toggle"
+          aria-expanded={showDiag}
+          onClick={() => setShowDiag((v) => !v)}
+        >
+          {showDiag ? "Skjul diagnostikk" : "Diagnostikk"}
         </button>
       </div>
     </div>
+  );
+}
+
+/** Facts to screenshot when scanning does not work on a phone. */
+function Diagnostics({ diag, controls, zoom, torchOn, status }) {
+  if (!diag) return null;
+  const rows = [
+    ["Leser", diag.decoder],
+    ["Merknad", diag.decoderNote],
+    ["Status", status],
+    ["Kamera", diag.camera],
+    ["Bakkameraer", String(controls.cameras.length)],
+    ["Oppløsning", diag.resolution],
+    ["Fokus", diag.focus],
+    ["Zoom", controls.zoom ? `${zoom ?? "?"} (${controls.zoom.min}–${controls.zoom.max})` : "støttes ikke"],
+    ["Lommelykt", controls.torch ? (torchOn ? "på" : "av") : "støttes ikke"],
+    ["Forsøk", String(diag.attempts)],
+    ["Siste lesetid", diag.lastDecodeMs != null ? `${diag.lastDecodeMs} ms` : null],
+    ["Siste lesing", diag.lastRead],
+    ["Siste feil", diag.lastError],
+    ["Nettleser", navigator.userAgent],
+  ];
+  return (
+    <dl className="scanner-diag" aria-label="Diagnostikk">
+      {rows
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }

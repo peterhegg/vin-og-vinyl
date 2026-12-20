@@ -578,6 +578,65 @@ input, select, textarea {
   box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.4);
 }
 .scanner-actions { padding: var(--sp-4); padding-bottom: max(env(safe-area-inset-bottom), var(--sp-4)); }
+.scanner-status {
+  position: absolute;
+  top: max(env(safe-area-inset-top), var(--sp-4));
+  left: var(--sp-4);
+  right: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+  color: #fff;
+  font-size: var(--fs-small);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.scanner-status p { margin: 0; }
+.scanner-controls {
+  position: absolute;
+  bottom: var(--sp-3);
+  left: var(--sp-3);
+  right: var(--sp-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+/* Over live video: dark glass, like a camera app's controls. */
+.scanner-controls .chip {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.scanner-controls .chip--on {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.scanner-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-4);
+  background: var(--bg);
+}
+.scanner-panel-label { color: var(--text); font-size: var(--fs-body); font-weight: 500; }
+.scanner-diag-toggle { align-self: center; color: var(--text-soft); }
+.scanner-diag {
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.scanner-diag div { display: grid; grid-template-columns: 9.5em 1fr; gap: var(--sp-2); padding: 2px 0; }
+.scanner-diag dt { color: var(--text); }
+.scanner-diag dd { margin: 0; overflow-wrap: anywhere; }
 
 /* ============================================================
    Collection switch + combined count (the "home", ADR-2)
