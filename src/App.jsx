@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { useWineDB } from "./wine/useWineDB.js";
+import { requestPersistentStorage } from "./shared/backupStatus.js";
+import BackupReminder from "./shared/components/BackupReminder.jsx";
 import { useRecordDB } from "./vinyl/useRecordDB.js";
 import { useNav } from "./shared/useNav.js";
 import { useOnlineStatus } from "./shared/useOnlineStatus.js";
@@ -22,6 +25,13 @@ export default function App() {
   const recordDB = useRecordDB();
   const online = useOnlineStatus();
   const { nav, back, setCollection, setTab, openDetail, openForm } = useNav();
+
+  // Installs that already hold data may never write again, so ask for persistent
+  // storage as soon as there is something to protect, not only on the next save.
+  const hasData = wineDB.wines.length + recordDB.records.length > 0;
+  useEffect(() => {
+    if (hasData) requestPersistentStorage();
+  }, [hasData]);
 
   const inSubview = Boolean(nav.detailId || nav.form);
   const onSettings = nav.tab === "settings" && !inSubview;
@@ -64,6 +74,10 @@ export default function App() {
             </p>
           )}
         </div>
+      )}
+
+      {nav.tab === "list" && !inSubview && (
+        <BackupReminder wines={wineDB.wines} records={recordDB.records} />
       )}
 
       <main>

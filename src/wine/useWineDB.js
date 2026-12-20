@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createWine } from "./wineSchema.js";
 import { openDB, reqToPromise, getStore, STORE } from "../shared/idb.js";
+import { markCollectionChanged } from "../shared/backupStatus.js";
 
 // The database itself is owned by src/shared/idb.js — name, version and upgrade
 // ladder live there so the wine and vinyl hooks can never disagree (ADR-3).
@@ -128,18 +129,21 @@ export function useWineDB() {
 
   const addWine = useCallback(async (wine) => {
     const rec = await dbAddWine(wine);
+    markCollectionChanged();
     setWines((prev) => [...prev, rec]);
     return rec;
   }, []);
 
   const updateWine = useCallback(async (wine) => {
     const rec = await dbUpdateWine(wine);
+    markCollectionChanged();
     setWines((prev) => prev.map((w) => (w.id === rec.id ? rec : w)));
     return rec;
   }, []);
 
   const deleteWine = useCallback(async (id) => {
     await dbDeleteWine(id);
+    markCollectionChanged();
     setWines((prev) => prev.filter((w) => w.id !== id));
   }, []);
 

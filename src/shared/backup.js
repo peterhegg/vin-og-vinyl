@@ -18,6 +18,7 @@
 import { openDB, reqToPromise, txDone, getStore, getStores, STORE } from "./idb.js";
 import { safeImageDataUrl } from "./sanitize.js";
 import { makeThumbnail } from "./image.js";
+import { markExported, requestPersistentStorage } from "./backupStatus.js";
 import { normalizeWine } from "../wine/wineSchema.js";
 import { normalizeRecord } from "../vinyl/recordSchema.js";
 
@@ -140,10 +141,15 @@ export function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Export both collections to a downloaded file. Returns the filename. */
+/**
+ * Export both collections to a downloaded file. Returns the filename.
+ * Also records the export, which resets the backup reminder (backupStatus.js).
+ */
 export async function exportBackup({ wines, records }) {
   const filename = backupFilename();
   saveBlob(await createBackupBlob({ wines, records }), filename);
+  markExported();
+  requestPersistentStorage();
   return filename;
 }
 
@@ -251,6 +257,9 @@ export async function importBackup({ wines = [], records = [] } = {}) {
     throw e;
   }
   await txDone(tx);
+  // An import is often the first write on a new phone. It does not count as an
+  // unsaved change — the data came from a backup file — but it is worth keeping.
+  requestPersistentStorage();
 
   return { wines: wineEntries.length, records: recordEntries.length };
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openDB, reqToPromise, txDone, getStore, getStores, STORE } from "../shared/idb.js";
 import { makeThumbnail } from "../shared/image.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
+import { markCollectionChanged } from "../shared/backupStatus.js";
 import {
   createRecord,
   musicYear,
@@ -200,6 +201,7 @@ export function useRecordDB() {
 
   const saveRecord = useCallback(async (record, cover = UNCHANGED) => {
     const entry = await dbPutRecord(record, cover);
+    markCollectionChanged();
     if (cover !== UNCHANGED) coverCache.current.delete(entry.id);
     setRecords((prev) => {
       const i = prev.findIndex((r) => r.id === entry.id);
@@ -213,6 +215,7 @@ export function useRecordDB() {
 
   const deleteRecord = useCallback(async (id) => {
     await dbDeleteRecord(id);
+    markCollectionChanged();
     coverCache.current.delete(id);
     setRecords((prev) => prev.filter((r) => r.id !== id));
   }, []);

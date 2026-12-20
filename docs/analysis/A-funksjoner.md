@@ -98,6 +98,12 @@ Ingen nye kritiske funn.
 
 **Fil:** `src/shared/idb.js` (linje 63–93), `src/main.jsx` (hele) — kallet mangler
 **Alvorlighet:** Høy
+**Status:** ✅ fikset 2026-12-20 — `src/shared/backupStatus.js`, `BackupReminder.jsx`,
+`StorageStatus.jsx`. Ber om varig lagring ved første lagring, import, eksport og ved oppstart
+når det finnes data. Innstillinger viser lagringsstatus og «sist sikkerhetskopiert». Lista viser
+en påminnelse (med nedlasting med ett trykk) når det aldri er tatt sikkerhetskopi og samlingen
+har minst 5 oppføringer, eller når det har kommet endringer og siste sikkerhetskopi er over 30
+dager gammel. «Senere» skjuler påminnelsen i 7 dager.
 **Verifisert:** grep etter `persist`/`storage.estimate` i `src/`: ingen treff. I nettleseren:
 `navigator.storage.persisted()` → `false`.
 
