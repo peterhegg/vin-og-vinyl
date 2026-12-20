@@ -46,7 +46,7 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | A, C | Analyse funksjoner; søk og Worker | `local_23116b90-847d-4591-90a7-19de00d879ff` | Opus / high | — | ferdig |
 | B, D | Designanalyse; mockups | `local_fc78a359-ef01-4adc-aee6-cf6b574e30e6` | Fable / high | — | ferdig, valgt B · Lys «Etikett» |
 | E | Fikse funksjonsfunn | samme økt som K | Opus / xhigh | — | ferdig (`05fb619`) |
-| K | Strekkodeskanner (topp prioritet) | `local_46d0be5e-5859-4143-8f99-6aecc1562bf1` | Opus / xhigh | — | **ferdig** og publisert (`8c937e3`); test på din telefon gjenstår |
+| K | Strekkodeskanner (topp prioritet) | `local_46d0be5e-5859-4143-8f99-6aecc1562bf1` | Opus / xhigh | — | **ferdig** og publisert (`8c937e3`, `972d93c`); leser strekkoder på telefonen din |
 | Q1 | Sikkerhet og bug, runde 1 | `local_381fc2dd-df65-4258-96c9-1bab16c28616` | Opus / xhigh | fiks: K ferdig | **ferdig** (`1df98ed`, `d667565`); røyktestet live av hovedøkten |
 | H | Utredning foto/synk | `local_b67ad815-0aad-4d74-a61f-d3533ecd63b2` | Opus / high | — | **ferdig** (`e7b322d`) |
 | F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **ferdig** og publisert (`30a570e`); kontrollert live av hovedøkten |
@@ -54,6 +54,7 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | **ferdig** og publisert (`f2a6176`); røyktestet live av hovedøkten |
 | I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | **ferdig** og publisert (`4ad1e27`); røyktestet live av hovedøkten |
 | J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | **ferdig** og publisert (`f8b017a`); røyktestet live av hovedøkten |
+| L | Strekkodekilde for vin (undersøkelse) | `local_091ff0f6-29b8-470b-b595-e0a4c5cc2431` | Sonnet / medium | ditt valg | **ferdig**; strekkodeoppslag krever tillatelse fra Vinmonopolet |
 
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
@@ -104,7 +105,8 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 ## Venter på deg
 
 - Discogs-token i appen: Mer → Discogs-søk.
-- **Teste strekkodeskanneren på telefonen** (publisert). Lukk appen helt og åpne den to ganger først. Leser den ikke: skjermbilde av «Diagnostikk».
+- **Vinoppslag på strekkode:** be Vinmonopolet om tillatelse (e-postutkast i `docs/analysis/L-vinoppslag.md`, ligger bare lokalt).
+- **Skanne en plate på telefonen** (vin leses). Leser den ikke: skjermbilde av «Diagnostikk».
 
 - Q1-02: flytte appen til egen adresse (deler i dag lagring med Språkappen og Meditering). Billigst før samlingen er lagt inn.
 
@@ -149,3 +151,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 05:58 — Q2 ferdig og røyktestet live (tilbake lukker ark, appen blir). I startet.
 - 2026-12-20 06:13 — I ferdig og røyktestet live (database v2→v3, lagring, del/hent). J startet.
 - 2026-12-20 06:26 — J ferdig og røyktestet live (lagre, slette, tom liste). Vaktene slettet. Planen er avsluttet.
+- 2026-12-20 — Telefontest: skanneren leser. K: skannet kode huskes gjennom navnesøk (`972d93c`, publisert). L: fant ingen tillatt kilde med strekkoder for vin; venter på deg.

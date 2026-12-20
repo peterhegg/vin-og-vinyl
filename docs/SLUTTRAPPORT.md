@@ -13,7 +13,7 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 
 ## Ikke testet
 
-- Ekte kamera og skanning på telefonen.
+- Skanning av plate på telefonen (vinflasker leses).
 - Android-delingsarket og om sikkerhetskopien før import faktisk lastes ned der.
 - Tilbakegesten i installert app.
 - Skjermleser.
@@ -21,7 +21,7 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 
 ## Venter på deg
 
-1. Test skanneren på telefonen. Lukk appen helt og åpne den to ganger først. Ta skjermbilde av «Diagnostikk» hvis den ikke leser.
+1. Skanneren leser vinflasker på telefonen din. Skann en plate også; ta skjermbilde av «Diagnostikk» hvis den ikke leser.
 2. Test synk mellom to enheter: Mer → Del samlingen, og så Mer → Hent fra fil → Slå sammen på den andre.
 3. Legg inn Discogs-tokenet: Mer → Discogs-søk.
 4. Flytt appen til egen adresse (Q1-02). Den deler i dag lagring med Språkappen og Meditering. Billigst før samlingen er lagt inn.
@@ -30,3 +30,4 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 7. Automatisk synk (trinn 2): ditt ja og en Worker-deploy.
 8. Vite-oppgradering til 8.1.7 eller nyere (Q1-07): krever nedlasting.
 9. Slette den gamle Workeren `vinkjeller-proxy` (svarer fortsatt, har gammel kode uten sperre; appen bruker `vin-og-vinyl-proxy`). Krever ditt ja.
+10. Vinoppslag på strekkode: Vinmonopolet har ikke dette i det åpne API-et. Be dem om tillatelse før det bygges. Koden du skanner huskes på vinen du legger inn.
