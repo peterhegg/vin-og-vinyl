@@ -34,12 +34,15 @@ const STYLE_ENERGY = {
 };
 const GENRE_ENERGY = { jazz: 2, classical: 1, rock: 3, electronic: 4, pop: 3, folk: 2, "folk, world, & country": 2, funk: 4, "funk / soul": 3, reggae: 4, blues: 3, "hip hop": 4, latin: 3 };
 
+// Own keys only: a style called "constructor" must not read Object's.
+const lookup = (table, key) => (Object.hasOwn(table, key) ? table[key] : null);
+
 /** The user's own value if set, else the lowest style value, else the genre's, else 3. */
 export function energyOf(record) {
   if (Number.isInteger(record.energy) && record.energy >= 1 && record.energy <= 5) return record.energy;
-  const fromStyle = (record.styles ?? []).map((s) => STYLE_ENERGY[foldText(s)]).filter((n) => n != null);
+  const fromStyle = (record.styles ?? []).map((s) => lookup(STYLE_ENERGY, foldText(s))).filter((n) => n != null);
   if (fromStyle.length) return Math.round(fromStyle.reduce((a, b) => a + b, 0) / fromStyle.length);
-  const fromGenre = (record.genres ?? []).map((g) => GENRE_ENERGY[foldText(g)]).filter((n) => n != null);
+  const fromGenre = (record.genres ?? []).map((g) => lookup(GENRE_ENERGY, foldText(g))).filter((n) => n != null);
   if (fromGenre.length) return Math.round(fromGenre.reduce((a, b) => a + b, 0) / fromGenre.length);
   return 3;
 }

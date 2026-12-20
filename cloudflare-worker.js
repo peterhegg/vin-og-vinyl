@@ -61,7 +61,9 @@
 import { isEan, projectRelease, projectSearchHit, projectVersions, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
 import { fetchProductFacts } from "./src/wine/productPage.js";
-import { MAX_BODY_BYTES, photosFrom, readPhotos, takeFromBudget, budgetLimit, peekBudget } from "./src/vinyl/visionWorker.js";
+import { readTextLimited } from "./src/shared/bodyLimit.js";
+import { cacheKeyUrl } from "./src/shared/cacheKey.js";
+import { MAX_BODY_BYTES, photosFrom, readPhotos, takeFromBudget, refundBudget, budgetLimit, peekBudget } from "./src/vinyl/visionWorker.js";
 import { MAX_BODY_BYTES as EVENING_MAX_BYTES, eveningFrom, improvePlan } from "./src/evening/eveningWorker.js";
 
 export { VisionBudget } from "./src/vinyl/visionWorker.js";
@@ -417,16 +419,23 @@ async function visionRecord(request, env, ip, cors) {
   if (!visionOn(env)) return json({ error: "vision_off" }, 501, cors);
   if (await overRateLimit(env, ip, "vision")) return json({ error: "rate_limited" }, 429, cors);
 
-  const declared = parseInt(request.headers.get("Content-Length") || "", 10);
-  if (declared > MAX_BODY_BYTES) return json({ error: "invalid_images" }, 400, cors);
-  const images = photosFrom(await request.json().catch(() => null));
+  // The ceiling is enforced on the bytes read: a chunked body has no Content-Length.
+  const raw = await readTextLimited(request, MAX_BODY_BYTES);
+  let parsed = null;
+  try {
+    parsed = raw == null ? null : JSON.parse(raw);
+  } catch {
+    /* falls through to invalid_images */
+  }
+  const images = photosFrom(parsed);
   if (!images) return json({ error: "invalid_images" }, 400, cors);
 
   // A budget that cannot be read throws, and nothing is spent.
   const over = await takeFromBudget(env);
   if (over) return json({ error: over === "day" ? "vision_daily_limit" : "vision_monthly_limit" }, 429, cors);
 
-  const { status, body } = await readPhotos(images, env);
+  const { status, body, refund } = await readPhotos(images, env);
+  if (refund) await refundBudget(env, "all");
   return json(body, status, cors);
 }
 
@@ -449,10 +458,8 @@ async function eveningPlan(request, env, ip, cors) {
   if (!eveningOn(env)) return json({ error: "evening_off" }, 501, cors);
   if (await overRateLimit(env, ip, "evening")) return json({ error: "rate_limited" }, 429, cors);
 
-  const declared = parseInt(request.headers.get("Content-Length") || "", 10);
-  if (declared > EVENING_MAX_BYTES) return json({ error: "invalid_request" }, 400, cors);
-  const raw = await request.text().catch(() => null);
-  if (raw == null || raw.length > EVENING_MAX_BYTES) return json({ error: "invalid_request" }, 400, cors);
+  const raw = await readTextLimited(request, EVENING_MAX_BYTES);
+  if (raw == null) return json({ error: "invalid_request" }, 400, cors);
   let parsed = null;
   try {
     parsed = JSON.parse(raw);
@@ -466,7 +473,8 @@ async function eveningPlan(request, env, ip, cors) {
   const over = await takeFromBudget(env, "evening", eveningLimits(env));
   if (over) return json({ error: over === "day" ? "evening_daily_limit" : "evening_monthly_limit" }, 429, cors);
 
-  const { status, body } = await improvePlan(evening, env);
+  const { status, body, refund } = await improvePlan(evening, env);
+  if (refund) await refundBudget(env, "evening");
   return json(body, status, cors);
 }
 
@@ -546,6 +554,8 @@ async function handle(request, env, ctx, cors) {
 
   if (!route) return json({ error: "not_found" }, 404, cors);
   if (route.name === "features") {
+    // It reads the budget object, so it is held to the per-IP budget like the other routes.
+    if (await overRateLimit(env, ip, "api")) return json({ error: "rate_limited" }, 429, cors);
     const eveningAi = eveningOn(env);
     // Plans left today, so the sheet can say it. A budget that cannot be read only hides the number.
     const left = eveningAi
@@ -583,9 +593,10 @@ async function handle(request, env, ctx, cors) {
   if (await overRateLimit(env, ip, bucket)) return json({ error: "rate_limited" }, 429, cors);
 
   // The cache is consulted only after the token check above, so it can never hand
-  // data to an unauthorized caller. The key is the path and query alone.
+  // data to an unauthorized caller. The key is built from the route and the
+  // parameters it reads, so extra parameters or a path prefix cannot skip the cache.
   const cache = caches.default;
-  const keyUrl = new URL(url.pathname + url.search, url.origin);
+  const keyUrl = cacheKeyUrl(route, url.searchParams, url.origin);
   // Bumped when the barcode answer gains fields, so older cached answers are not served.
   if (isBarcode) keyUrl.searchParams.set("v", "3");
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });

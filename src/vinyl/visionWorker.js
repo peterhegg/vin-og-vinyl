@@ -99,7 +99,7 @@ export class VisionBudget {
   }
 
   async fetch(request) {
-    const { daily, monthly, peek } = await request.json();
+    const { daily, monthly, peek, refund } = await request.json();
     const today = new Date().toISOString().slice(0, 10);
     const month = today.slice(0, 7);
     const saved = (await this.storage.get("used")) || {};
@@ -107,6 +107,13 @@ export class VisionBudget {
     const inMonth = saved.month === month ? saved.inMonth : 0;
     // A look at what is left changes nothing and counts nothing.
     if (peek) return Response.json({ left: Math.max(0, Math.min(daily - day, monthly - inMonth)), daily });
+    // A call the API turned down before it generated anything is given back.
+    if (refund) {
+      if (saved.today === today && saved.day > 0) {
+        await this.storage.put("used", { ...saved, day: saved.day - 1, inMonth: Math.max(0, inMonth - 1) });
+      }
+      return Response.json({ over: null });
+    }
     if (day >= daily) return Response.json({ over: "day" });
     if (inMonth >= monthly) return Response.json({ over: "month" });
     await this.storage.put("used", { today, month, day: day + 1, inMonth: inMonth + 1 });
@@ -132,6 +139,16 @@ export async function takeFromBudget(
     body: JSON.stringify({ daily: limits.daily, monthly: limits.monthly }),
   });
   return (await res.json()).over;
+}
+
+/** Gives back the call `takeFromBudget` took, for a call that cost nothing. Never throws. */
+export async function refundBudget(env, name = "all") {
+  try {
+    const budget = env.VISION_BUDGET.get(env.VISION_BUDGET.idFromName(name));
+    await budget.fetch("https://budget/take", { method: "POST", body: JSON.stringify({ daily: 1, monthly: 1, refund: true }) });
+  } catch {
+    /* the call stays counted: that errs on the safe side */
+  }
 }
 
 export const budgetLimit = limit;

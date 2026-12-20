@@ -13,6 +13,8 @@ export default function Reorder({ items, label, itemLabel, onMove, renderRow }) 
   const rows = useRef(new Map());
   const [drag, setDrag] = useState(null); // { id, from, dy }
   const focusAfter = useRef(null);
+  const [said, setSaid] = useState(""); // read out after a move, so a screen reader hears where the row went
+  const announce = (id, to) => setSaid(`${itemLabel?.(id) ?? "Raden"} flyttet til plass ${to + 1} av ${items.length}`);
 
   const targetFor = (id, dy) => {
     const from = items.indexOf(id);
@@ -39,7 +41,10 @@ export default function Reorder({ items, label, itemLabel, onMove, renderRow }) 
     if (!drag) return;
     const to = targetFor(drag.id, drag.dy);
     setDrag(null);
-    if (to !== drag.from) onMove(drag.from, to);
+    if (to !== drag.from) {
+      announce(drag.id, to);
+      onMove(drag.from, to);
+    }
   };
 
   const step = (id, delta) => {
@@ -47,10 +52,12 @@ export default function Reorder({ items, label, itemLabel, onMove, renderRow }) 
     const to = from + delta;
     if (to < 0 || to >= items.length) return;
     focusAfter.current = id;
+    announce(id, to);
     onMove(from, to);
   };
 
   return (
+    <>
     <div role="list" aria-label={label}>
       {items.map((id, index) => {
         const lifted = drag?.id === id;
@@ -100,5 +107,7 @@ export default function Reorder({ items, label, itemLabel, onMove, renderRow }) 
         );
       })}
     </div>
+    <p className="sr-only" role="status">{said}</p>
+    </>
   );
 }

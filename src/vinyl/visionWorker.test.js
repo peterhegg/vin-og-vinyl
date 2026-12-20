@@ -128,3 +128,14 @@ test("names a refusal, a bad key and an empty account", async () => {
     assert.deepEqual([res.status, res.body.error, res.seen.length], [status, error, 1], error);
   }
 });
+
+test("a lookup the API turned down is given back to the daily count", async () => {
+  const vars = env();
+  const bad = () =>
+    new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  for (let i = 0; i < 4; i++) assert.equal((await call(vars, { upstream: bad })).body.error, "vision_auth");
+  assert.equal((await call(vars)).status, 200);
+});

@@ -5,6 +5,8 @@ import IconButton from "../shared/components/IconButton.jsx";
 import Sheet from "../shared/components/Sheet.jsx";
 import { plural } from "../shared/format.js";
 import { onBackPress } from "../shared/useNav.js";
+import { useFocusOnMount } from "../shared/useFocusOnMount.js";
+import { wineForHit } from "../shared/localMatch.js";
 import { proxyConfigured, proxyJson } from "../shared/proxyClient.js";
 import { WINE_STATUS } from "../wine/wineSchema.js";
 import { wineTitle } from "../wine/wineText.js";
@@ -29,6 +31,16 @@ function useBack(active, fn) {
   useEffect(() => (active ? onBackPress(() => ref.current()) : undefined), [active]);
 }
 
+/** The question of a wizard step. Keyed by step, so focus moves to it and a screen reader reads the new question. */
+function Question({ text }) {
+  const ref = useFocusOnMount();
+  return (
+    <h1 ref={ref} tabIndex={-1}>
+      {text}
+    </h1>
+  );
+}
+
 const PARTS = [
   { id: "both", title: "Vin og vinyl", icons: ["wine", "vinyl"] },
   { id: "wine", title: "Bare vin", icons: ["wine"] },
@@ -50,6 +62,7 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
   const [features, setFeatures] = useState(null);
   const [sheet, setSheet] = useState(null); // "menu" | "ai" | "add-wine" | "add-record"
   const [snack, setSnack] = useState(null);
+  const adding = useRef(new Set()); // Vinmonopolet wines being saved: a second tap must not save a second copy
   const aiKnown = features ? features.eveningAi === true : readAiKnown();
 
   const loadFeatures = useCallback(() => {
@@ -170,7 +183,7 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
         </div>
         <div className="sub-body">
           <div className="kv-q">
-            <h1>{question}</h1>
+            <Question key={step} text={question} />
             {sub && <p className="t-body soft">{sub}</p>}
           </div>
           <div className={`kv-ctl${step === "price" ? " kv-ctl-flush" : ""}`}>
@@ -202,14 +215,26 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
     let lib = library;
     try {
       if (thing.fromVinmonopolet) {
-        const saved = await wineDB.addWine({
-          status: WINE_STATUS.WISH,
-          name: thing.name,
-          vinmonopoletId: thing.vinmonopoletId,
-          vinmonopoletUrl: thing.vinmonopoletUrl,
-        });
-        id = saved.id;
-        lib = { ...library, wines: [...library.wines, saved] };
+        // Already in the library (also as a wish): use that one instead of a second copy.
+        const have = wineForHit(library.wines, { vinmonopoletId: thing.vinmonopoletId });
+        if (have) id = have.id;
+        else {
+          const key = `vm:${thing.vinmonopoletId ?? thing.name}`;
+          if (adding.current.has(key)) return;
+          adding.current.add(key);
+          try {
+            const saved = await wineDB.addWine({
+              status: WINE_STATUS.WISH,
+              name: thing.name,
+              vinmonopoletId: thing.vinmonopoletId,
+              vinmonopoletUrl: thing.vinmonopoletUrl,
+            });
+            id = saved.id;
+            lib = { ...library, wines: [...library.wines, saved] };
+          } finally {
+            adding.current.delete(key);
+          }
+        }
       }
     } catch {
       return showSnack("Klarte ikke å lagre vinen. Prøv igjen.");
@@ -234,12 +259,22 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
   };
 
   const saveSuggestion = async (slot) => {
+    const key = `vm:${slot.productId ?? slot.name}`;
+    if (adding.current.has(key)) return;
+    const markSaved = () => updateEvening((s) => ({ saved: { ...s.saved, [slot.key]: true } }));
+    if (slot.productId && wineForHit(library.wines, { vinmonopoletId: slot.productId })) {
+      markSaved();
+      return showSnack(`${slot.name} finnes allerede i biblioteket ditt.`);
+    }
+    adding.current.add(key);
     try {
       await wineDB.addWine({ status: WINE_STATUS.WISH, name: slot.name, vinmonopoletId: slot.productId, vinmonopoletUrl: slot.url });
-      updateEvening((s) => ({ saved: { ...s.saved, [slot.key]: true } }));
+      markSaved();
       showSnack(`${slot.name} er på ønskelisten.`);
     } catch {
       showSnack("Klarte ikke å lagre vinen. Prøv igjen.");
+    } finally {
+      adding.current.delete(key);
     }
   };
 

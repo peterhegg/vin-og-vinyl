@@ -170,3 +170,26 @@ test("names a refusal, a bad key and an empty account", async () => {
     assert.deepEqual([res.status, res.body.error, res.seen.length], [status, error, 1], error);
   }
 });
+
+test("a call the API turned down before generating is given back; one that may have been paid for is not", async () => {
+  const apiError = (status, type, text) => () =>
+    new Response(JSON.stringify({ type: "error", error: { type, message: text } }), { status, headers: { "Content-Type": "application/json" } });
+  const vars = env();
+  for (let i = 0; i < 3; i++) {
+    const res = await call(vars, { upstream: apiError(401, "authentication_error", "invalid x-api-key") });
+    assert.equal(res.body.error, "evening_auth");
+  }
+  assert.equal((await call(vars, { path: "/features", method: "GET" })).body.eveningLeft, 2);
+  assert.equal((await call(vars)).status, 200);
+
+  // A refusal used the model: it stays counted (one of two is left after the plan above, then none).
+  const refused = await call(vars, { upstream: () => message("", { stop_reason: "refusal" }) });
+  assert.equal(refused.body.error, "evening_refused");
+  assert.equal((await call(vars, { path: "/features", method: "GET" })).body.eveningLeft, 0);
+});
+
+test("/features is held to the per-IP budget too, since it reads the budget object", async () => {
+  const vars = env({ RL_API: { limit: async () => ({ success: false }) } });
+  const res = await call(vars, { path: "/features", method: "GET" });
+  assert.deepEqual([res.status, res.body.error], [429, "rate_limited"]);
+});

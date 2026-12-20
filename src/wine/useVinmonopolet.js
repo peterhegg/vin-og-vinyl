@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { proxyJson } from "../shared/proxyClient.js";
 import { safeText, safeNumber } from "../shared/sanitize.js";
+import { searchPhrase } from "./vinmonopoletSearch.js";
 import { WINE_TYPES, TASTE_FIELDS } from "./wineSchema.js";
 
 /**
@@ -80,17 +81,18 @@ export function useVinmonopolet() {
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
-  const run = useCallback(async (path, params) => {
+  const run = useCallback(async (term) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setLoading(true);
     setError(null);
     try {
-      const data = await proxyJson(path, params, ctrl.signal);
-      const mapped = extractProducts(data)
-        .map((p) => mapProduct(p))
-        .filter(Boolean);
+      const mapped = await searchPhrase(term, async (q) =>
+        extractProducts(await proxyJson("search", { q }, ctrl.signal))
+          .map((p) => mapProduct(p))
+          .filter(Boolean)
+      );
       setResults(mapped);
       return mapped;
     } catch (e) {
@@ -103,7 +105,7 @@ export function useVinmonopolet() {
     }
   }, []);
 
-  const search = useCallback((term) => run("search", { q: term }), [run]);
+  const search = run;
   const clear = useCallback(() => {
     abortRef.current?.abort();
     setResults([]);
