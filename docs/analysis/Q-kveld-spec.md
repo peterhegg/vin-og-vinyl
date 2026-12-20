@@ -433,7 +433,7 @@ Nytt felt `energy` er den eneste skjemaendringen. Den følger fast regel i R2: `
 
 ## 7. Avhengighet til økt O
 
-Valg 20: bilder og tre vinlister først. R starter når O har landet på `main` **og brukeren har godkjent mockupene** (`docs/mockups/kveld.html`).
+Valg 20: bilder og tre vinlister først. R starter når O har landet på `main` **og brukeren har godkjent mockupene** (`docs/mockups/kveld.html`). Begge deler er oppfylt (O: `1b8fbbe`; mockupene godkjent 2026-12-20).
 
 O har landet (`1b8fbbe`). R bruker O sine utvalg fra `src/wine/wineSchema.js` og legger ikke til egne regler for listene:
 
@@ -517,4 +517,4 @@ Egne bilder (valg 17, 18): planen bruker samme miniatyr som listene, så O sitt 
 3. **Ønskeviner:** ja, merket «må kjøpes», når de ikke er i Vinkjelleren (3.2).
 4. **AI-tak:** 10 per dag, 40 per måned er godkjent (5.5).
 
-Ingen åpne spørsmål. R bygger når brukeren har godkjent de reviderte mockupene.
+Ingen åpne spørsmål. **Mockupene ble godkjent av brukeren 2026-12-20** (versjon `85f1f7e`). R kan bygge.
