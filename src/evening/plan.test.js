@@ -307,3 +307,11 @@ test("an AI answer with no usable wine keeps the rule-based wines", () => {
   assert.ok(rules.wines.length > 0);
   assert.deepEqual(ai.wines.map((w) => w.key), rules.wines.map((w) => w.key));
 });
+
+test("AI picks never buy more bottles than the answers ask for", () => {
+  const a = { guests: 4, hours: 4, buyBottles: 2, wineSources: { cellar: true, list: true, newAtVinmonopolet: true } };
+  const suggestions = [1, 2, 3].map((i) => ({ name: `Ny vin ${i}`, type: "Rødvin", why: "", productId: `p${i}`, url: null }));
+  const plan = buildEveningPlan(a, library(), { year: YEAR, seed: 1, picks: { wines: [{ wineId: "chablis", bottles: 2, why: "" }], suggestions, records: null, snacks: [] } });
+  const bought = plan.wines.filter((w) => w.mustBuy).reduce((n, w) => n + w.bottles, 0);
+  assert.equal(bought, 2);
+});

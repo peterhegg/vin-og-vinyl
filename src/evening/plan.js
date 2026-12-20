@@ -196,19 +196,29 @@ function chooseWines(a, wines, E, picks, rng, year, notes) {
   const pinnedIds = new Set(E.added.filter((x) => x.kind === "wine").map((x) => x.id));
   const slots = [];
 
-  // An answer without a single usable wine leaves the wines to the rules.
-  if (picks && ((picks.wines?.length ?? 0) + (picks.suggestions?.length ?? 0) > 0)) {
+  // The AI's wines, held to the bottles asked for: what is bought never goes past the
+  // number in the answers. An answer without a single usable wine leaves it to the rules.
+  const pickSlots = [];
+  if (picks) {
     const byId = new Map(wines.map((w) => [w.id, w]));
+    let buyLeft = buy;
     for (const p of picks.wines ?? []) {
       const w = byId.get(p.wineId);
       if (!w || removed(w) || pinnedIds.has(w.id)) continue;
       const from = inCellar(w) ? "cellar" : "buy";
-      const cap = from === "cellar" ? w.quantity : 20;
-      slots.push(ownSlot(w, from, Math.min(cap, Math.max(1, p.bottles ?? 1)), a, year, { why: p.why || "", aiWhy: Boolean(p.why) }));
+      let bottles = Math.min(from === "cellar" ? w.quantity : 20, Math.max(1, p.bottles ?? 1));
+      if (from === "buy") {
+        bottles = Math.min(bottles, buyLeft);
+        if (bottles < 1) continue;
+        buyLeft -= bottles;
+      }
+      pickSlots.push(ownSlot(w, from, bottles, a, year, { why: p.why || "", aiWhy: Boolean(p.why) }));
     }
     for (const s of picks.suggestions ?? []) {
+      if (buyLeft < 1) break;
+      buyLeft -= 1;
       const style = styleOf({ type: s.type });
-      slots.push({
+      pickSlots.push({
         key: `s:${s.productId ?? s.name}`,
         wineId: null,
         kind: "suggestion",
@@ -227,6 +237,10 @@ function chooseWines(a, wines, E, picks, rng, year, notes) {
         productId: s.productId ?? null,
       });
     }
+  }
+
+  if (pickSlots.length) {
+    slots.push(...pickSlots);
   } else {
     const rank = (w, from, bonus = 0) => {
       const style = styleOf(w);
