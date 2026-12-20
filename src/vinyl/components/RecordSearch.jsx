@@ -2,11 +2,7 @@ import { useState } from "react";
 import { useDiscogs, mapReleaseToRecord, hitSummary, splitCombinedTitle } from "../useDiscogs.js";
 import { barcodeSupported } from "../../shared/useBarcode.js";
 import BarcodeScanner from "../../shared/components/BarcodeScanner.jsx";
-
-const notConfigured = (err) =>
-  err?.code === "not_configured" ||
-  err?.reason === "discogs_not_configured" ||
-  err?.code === 503;
+import { searchErrorText } from "../../shared/searchErrors.js";
 
 /** Search-first entry point: Discogs search, barcode lookup, or manual entry. */
 export default function RecordSearch({ onSelect, onManual }) {
@@ -73,19 +69,10 @@ export default function RecordSearch({ onSelect, onManual }) {
       </form>
 
       <div aria-live="polite">
-        {notConfigured(error) && (
-          <p className="error-text">
-            Discogs-søk er ikke satt opp ennå. Bruk «Legg til manuelt» i stedet.
-          </p>
-        )}
-        {error && !notConfigured(error) && (
-          <p className="error-text">
-            Fikk ikke kontakt med Discogs. Prøv igjen om litt, eller legg til manuelt.
-          </p>
-        )}
+        {error && <p className="error-text">{searchErrorText(error, "Discogs")}</p>}
         {loading && <p className="hint">Søker…</p>}
         {pickingId != null && <p className="hint">Henter utgivelsen…</p>}
-        {notFound && <p className="hint">Fant ingen plate med den strekkoden. Legg til manuelt.</p>}
+        {notFound && !error && <p className="hint">Fant ingen plate med den strekkoden. Legg til manuelt.</p>}
       </div>
 
       {results.length > 0 && (

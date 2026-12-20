@@ -12,7 +12,7 @@
  *
  * Client calls, all with header  Authorization: Bearer <CLIENT_TOKEN>:
  *   GET /search?q=<term>            → Vinmonopolet name search
- *   GET /barcode?ean=<ean>          → Vinmonopolet (see note on the route)
+ *   GET /barcode?ean=<ean>          → 501 barcode_unsupported (the API has no EAN lookup)
  *   GET /discogs/search?q=<term>    → Discogs release search    → { results: [...] }
  *   GET /discogs/barcode?ean=<ean>  → Discogs barcode search    → { results: [...] }
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
@@ -209,6 +209,30 @@ function projectSearchHit(h) {
   };
 }
 
+/**
+ * One log line per failed upstream call, visible in `wrangler tail`. Carries the
+ * status, the upstream's rate-limit headers and the start of its error message —
+ * never a request header, so no key or token can end up in the log.
+ */
+async function logUpstreamFailure(source, res) {
+  let message = "";
+  try {
+    message = (await res.clone().text()).slice(0, 200);
+  } catch {
+    /* unreadable body — the status has to do */
+  }
+  console.log(
+    JSON.stringify({
+      upstreamFailure: source,
+      status: res.status,
+      retryAfter: res.headers.get("Retry-After"),
+      rateLimit: res.headers.get("X-Discogs-Ratelimit"),
+      rateLimitRemaining: res.headers.get("X-Discogs-Ratelimit-Remaining"),
+      message,
+    })
+  );
+}
+
 function upstreamFailure(res, cors) {
   if (res.status === 429) {
     const retryAfter = res.headers.get("Retry-After");
@@ -228,7 +252,10 @@ function upstreamFailure(res, cors) {
  */
 async function fetchCover(id, env, cors) {
   const meta = await discogsFetch(`/releases/${id}`, env);
-  if (!meta.ok) return upstreamFailure(meta, cors);
+  if (!meta.ok) {
+    await logUpstreamFailure("discogs_cover_meta", meta);
+    return upstreamFailure(meta, cors);
+  }
 
   const release = await meta.json();
   const images = Array.isArray(release?.images) ? release.images : [];
@@ -360,6 +387,11 @@ export default {
     if (isDiscogs && !env.DISCOGS_TOKEN) {
       return json({ error: "discogs_not_configured" }, 503, cors);
     }
+    // Without this check the header went out as the string "undefined" and the
+    // missing secret surfaced as an opaque upstream 401.
+    if (route.name === "vinmonopolet_search" && !env.VINMONOPOLET_KEY) {
+      return json({ error: "vinmonopolet_not_configured" }, 503, cors);
+    }
 
     const bucket = route.name === "discogs_cover" ? "img" : "api";
     if (await overRateLimit(env, ip, bucket)) return json({ error: "rate_limited" }, 429, cors);
@@ -389,30 +421,31 @@ export default {
     try {
       switch (route.name) {
         // ---- Vinmonopolet (unchanged behaviour) ----
-        case "vinmonopolet_search":
-        case "vinmonopolet_barcode": {
-          let param;
-          if (route.name === "vinmonopolet_search") {
-            const q = cleanQuery(url.searchParams.get("q"));
-            if (!q) return json({ error: "missing_query" }, 400, cors);
-            // Confirmed against the real API: the free-text parameter is
-            // "productShortNameContains", and maxResults caps an otherwise unbounded
-            // full-catalog response.
-            param = `productShortNameContains=${encodeURIComponent(q)}&maxResults=25`;
-          } else {
-            // NOTE: the real products API has no EAN/barcode parameter at all. Kept
-            // as-is pending a decision on an alternative source.
-            const ean = (url.searchParams.get("ean") || "").trim();
-            if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
-            param = `ean=${encodeURIComponent(ean)}&maxResults=25`;
-          }
+        case "vinmonopolet_search": {
+          const q = cleanQuery(url.searchParams.get("q"));
+          if (!q) return json({ error: "missing_query" }, 400, cors);
+          // Confirmed against the real API: the free-text parameter is
+          // "productShortNameContains", and maxResults caps an otherwise unbounded
+          // full-catalog response.
+          const param = `productShortNameContains=${encodeURIComponent(q)}&maxResults=25`;
           const res = await fetch(`${VINMONOPOLET_UPSTREAM}?${param}`, {
             headers: { "Ocp-Apim-Subscription-Key": env.VINMONOPOLET_KEY, Accept: "application/json" },
             signal: AbortSignal.timeout(API_TIMEOUT_MS),
           });
-          if (!res.ok) return json({ error: "upstream_error", status: res.status }, res.status, cors);
+          if (!res.ok) {
+            await logUpstreamFailure("vinmonopolet", res);
+            // Mapped like Discogs: an upstream 401 must not look like our own
+            // token gate refusing the client.
+            return upstreamFailure(res, cors);
+          }
           return json(await res.json(), 200, cors);
         }
+
+        case "vinmonopolet_barcode":
+          // The products API has no EAN/barcode parameter. Sending one anyway
+          // either matched nothing or returned the first 25 products of the
+          // catalogue, unrelated to the bottle scanned. Say so honestly instead.
+          return json({ error: "barcode_unsupported" }, 501, cors);
 
         // ---- Discogs ----
         case "discogs_search":
@@ -427,9 +460,25 @@ export default {
             if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
             query = `barcode=${encodeURIComponent(ean)}`;
           }
-          const res = await discogsFetch(`/database/search?${query}&type=release&per_page=25`, env);
-          if (!res.ok) return upstreamFailure(res, cors);
-          const data = await res.json();
+          // Vinyl only, so CD and cassette pressings of the same album don't crowd
+          // out the LP. A barcode identifies one pressing already, but a vinyl and a
+          // CD can share one, so the filter applies there too. If the filter leaves
+          // nothing (sparse or odd format data), retry once without it.
+          const base = `/database/search?${query}&type=release&per_page=25`;
+          let res = await discogsFetch(`${base}&format=Vinyl`, env);
+          if (!res.ok) {
+            await logUpstreamFailure("discogs_search", res);
+            return upstreamFailure(res, cors);
+          }
+          let data = await res.json();
+          if (!Array.isArray(data?.results) || data.results.length === 0) {
+            res = await discogsFetch(base, env);
+            if (!res.ok) {
+              await logUpstreamFailure("discogs_search_unfiltered", res);
+              return upstreamFailure(res, cors);
+            }
+            data = await res.json();
+          }
           const results = (Array.isArray(data?.results) ? data.results : [])
             .map(projectSearchHit)
             .filter((r) => r.id);
@@ -438,7 +487,10 @@ export default {
 
         case "discogs_release": {
           const res = await discogsFetch(`/releases/${route.param}`, env);
-          if (!res.ok) return upstreamFailure(res, cors);
+          if (!res.ok) {
+            await logUpstreamFailure("discogs_release", res);
+            return upstreamFailure(res, cors);
+          }
           const projected = projectRelease(await res.json());
           if (!projected.id) return json({ error: "not_found" }, 404, cors);
           return store(json(projected, 200, cors), CACHE_SECONDS.release);

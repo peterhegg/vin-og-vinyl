@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useVinmonopolet } from "../useVinmonopolet.js";
 import { barcodeSupported } from "../../shared/useBarcode.js";
 import BarcodeScanner from "../../shared/components/BarcodeScanner.jsx";
+import { searchErrorText } from "../../shared/searchErrors.js";
 
 /** Search-first entry point: Vinmonopolet search, barcode lookup, or manual entry. */
 export default function WineSearch({ onSelect, onManual }) {
@@ -53,16 +54,9 @@ export default function WineSearch({ onSelect, onManual }) {
       </form>
 
       <div aria-live="polite">
-        {error?.code === "not_configured" && (
-          <p className="error-text">
-            Vinmonopolet-søk er ikke satt opp ennå. Bruk «Legg til manuelt» i stedet.
-          </p>
-        )}
-        {error && error.code !== "not_configured" && (
-          <p className="error-text">Fikk ikke kontakt med Vinmonopolet. Prøv igjen om litt, eller legg til manuelt.</p>
-        )}
+        {error && <p className="error-text">{searchErrorText(error, "Vinmonopolet")}</p>}
         {loading && <p className="hint">Søker…</p>}
-        {notFound && (
+        {notFound && !error && (
           <p className="hint">Fant ingen vin med den strekkoden. Legg til manuelt.</p>
         )}
       </div>
