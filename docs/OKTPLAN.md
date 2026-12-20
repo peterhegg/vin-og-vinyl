@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 06:26 — PLANEN ER FERDIG, ingen vakter skal starte noe
+**Hjerteslag (hovedøkten):** 2026-12-20 — Runde 2 er startet (egne bilder, tre vinlister, «Planlegg kvelden»)
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -59,6 +59,20 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
 **Status:** alle økter er ferdige. Sluttrapport: `docs/SLUTTRAPPORT.md`. Vaktene (cron og planlagte oppgaver) er slettet. Det som gjenstår, står under «Venter på deg».
+
+## Runde 2 — «Planlegg kvelden», tre vinlister, egne bilder
+
+Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
+
+| ID | Oppgave | Økt | Venter på | Status |
+|---|---|---|---|---|
+| M | Vinyl uten strekkode | `local_644ac675-38c7-41c4-937c-6caf7d493c8e` | — | pågår |
+| P | Platekompaniet og Big Dipper (undersøkelse) | `local_ca5ddf45-c021-4e9c-8d08-e83777497f56` | — | pågår |
+| N | Egne bilder på vin og plate | `local_58b7d288-d07d-4b29-8ee8-7bee3900fa67` | — | pågår |
+| Q | Design av «Planlegg kvelden» | `local_92c0901f-2234-4792-9802-9fd53e787148` | P (butikklenker) | pågår |
+| O | Tre vinlister | `local_2481cb07-a0d0-4622-8cd5-3c690fb49edc` | N | venter |
+| R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | O, Q | venter |
+| S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | venter |
 
 ## Styring
 
@@ -152,3 +166,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 06:26 — J ferdig og røyktestet live (lagre, slette, tom liste). Vaktene slettet. Planen er avsluttet.
 - 2026-12-20 — Telefontest: skanneren leser. K: skannet kode huskes gjennom navnesøk (`972d93c`, publisert). L: fant ingen tillatt kilde med strekkoder for vin; venter på deg.
 - 2026-12-20 — L: du valgte å bygge oppslaget. Publisert (`ef4cf66`, Worker `674bbbbc`). Av-bryter: `BARCODE_LOOKUP` i `wrangler.toml`.
+- 2026-12-20 — Runde 2 bestilt og planlagt. N, P, Q startet; O, R, S venter på «Kjør».
