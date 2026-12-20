@@ -18,7 +18,8 @@ import {
   yearMax,
   recordLabel,
 } from "../recordSchema.js";
-import { findDuplicateRecord } from "../../shared/localMatch.js";
+import { findDuplicateRecord, recordsOfAlbum } from "../../shared/localMatch.js";
+import { pressingFacts } from "../recordText.js";
 import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
 import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import Chip from "../../shared/components/Chip.jsx";
@@ -120,6 +121,9 @@ export default function RecordForm({
   // Only a new record can be an accidental second copy (ADR-7, point 5).
   const isNew = !records.some((r) => r.id === record.id);
   const duplicate = isNew ? findDuplicateRecord(records, record) : null;
+  // Another pressing of the same album is worth saying, but does not block saving.
+  const otherPressings =
+    isNew && !duplicate ? recordsOfAlbum(records, { ...record, masterId: record.discogsMasterId }) : [];
 
   const set = (patch) => {
     setRecord((r) => ({ ...r, ...patch }));
@@ -182,6 +186,12 @@ export default function RecordForm({
             where="plata"
             onOpen={onOpenExisting ? () => onOpenExisting(duplicate.id) : null}
           />
+        )}
+
+        {otherPressings.length > 0 && (
+          <p className="hint" role="status">
+            Du har allerede dette albumet i en annen utgave: {otherPressings.map(pressingFacts).join("; ")}.
+          </p>
         )}
 
         <section className="form-sec" aria-labelledby="sec-record">

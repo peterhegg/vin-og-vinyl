@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDiscogs, mapReleaseToRecord, hitSummary, splitCombinedTitle } from "../useDiscogs.js";
 import { filterAndSortRecords } from "../useRecordDB.js";
-import { RECORD_STATUS_LABEL, musicYear, recordLabel } from "../recordSchema.js";
-import { recordsByBarcode, recordForHit } from "../../shared/localMatch.js";
+import { RECORD_STATUS, RECORD_STATUS_LABEL, musicYear, recordLabel } from "../recordSchema.js";
+import { recordsByBarcode, recordForHit, recordsOfAlbum } from "../../shared/localMatch.js";
 import AddScreen from "../../shared/components/AddScreen.jsx";
 import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
@@ -25,6 +25,15 @@ const toItem = (r) => ({
   meta: [musicYear(r), r.label, r.mediaCondition, r.storageLocation].filter(Boolean).join(" · "),
   tag: RECORD_STATUS_LABEL[r.status],
 });
+
+/** What the user's own collection says about a Discogs hit, or null. */
+function ownedLabel(records, hit) {
+  const same = recordForHit(records, hit);
+  if (same) return RECORD_STATUS_LABEL[same.status];
+  const others = recordsOfAlbum(records, { masterId: hit.masterId, ...splitCombinedTitle(hit.title) });
+  if (others.some((r) => r.status === RECORD_STATUS.OWNED)) return "Har annen utgave";
+  return others.length ? "Ønsket, annen utgave" : null;
+}
 
 /**
  * Add a record. Looks in the user's own records first ("do I have this?"),
@@ -209,6 +218,12 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     return initial;
   };
 
+  // A scanned code none of the records has can still be an album they have.
+  const haveAlbum =
+    Boolean(scannedEan) &&
+    !local.length &&
+    results.some((hit) => ownedLabel(records, hit) != null);
+
   const unknownCode = scannedEan && !local.length && !loading && (notFound || Boolean(error));
 
   return (
@@ -243,7 +258,11 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
         {scannedEan && (
           <p className="t-meta">
             Strekkode <strong>{scannedEan}</strong>.{" "}
-            {local.length > 0 ? "Du har denne fra før." : "Ingen av platene dine har denne koden."}
+            {local.length > 0
+              ? "Du har denne fra før."
+              : haveAlbum
+                ? "Du har dette albumet i en annen utgave."
+                : "Ingen av platene dine har denne koden."}
           </p>
         )}
         {error && <p className="error-text">{searchErrorText(error, "Discogs")}</p>}
@@ -340,7 +359,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
             <ul className="list">
               {results.map((hit, i) => {
                 const { artist, title } = splitCombinedTitle(hit.title);
-                const owned = recordForHit(records, hit);
+                const owned = ownedLabel(records, hit);
                 const summary = [hitSummary(hit), hit.catalogNumber].filter(Boolean).join(" · ");
                 return (
                   <li key={hit.id ?? i}>
@@ -350,7 +369,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
                         {artist && <span className="t-meta">{artist}</span>}
                         {summary && <span className="t-small soft">{summary}</span>}
                       </span>
-                      {owned && <span className="badge">{RECORD_STATUS_LABEL[owned.status]}</span>}
+                      {owned && <span className="badge">{owned}</span>}
                     </button>
                   </li>
                 );
@@ -362,6 +381,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
 
       {preview && (
         <PressingSheet
+          records={records}
           hit={preview.hit}
           release={preview.release}
           loading={preview.loading}

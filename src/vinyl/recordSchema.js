@@ -146,6 +146,8 @@ export function createRecord(partial = {}) {
     genres: stringList(partial.genres),
     styles: stringList(partial.styles),
     discogsId: safeNumber(partial.discogsId, { min: 1, integer: true }),
+    // Shared by all pressings of one album (see recordsOfAlbum).
+    discogsMasterId: safeNumber(partial.discogsMasterId, { min: 1, integer: true }),
     discogsUrl: safeExternalUrl(partial.discogsUrl),
     barcode: safeTextOrNull(partial.barcode, 32),
     coverThumbBase64: safeImageDataUrl(partial.coverThumbBase64),

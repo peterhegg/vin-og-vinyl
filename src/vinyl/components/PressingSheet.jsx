@@ -2,6 +2,9 @@ import Sheet from "../../shared/components/Sheet.jsx";
 import Facts from "../../shared/components/Facts.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import { splitCombinedTitle } from "../useDiscogs.js";
+import { recordsOfAlbum } from "../../shared/localMatch.js";
+import { pressingFacts } from "../recordText.js";
+import { RECORD_STATUS_LABEL } from "../recordSchema.js";
 
 /**
  * One pressing, shown before it is picked, so it can be checked against the disc
@@ -10,12 +13,13 @@ import { splitCombinedTitle } from "../useDiscogs.js";
  *
  * `hit` is what the list already knows; `release` adds the rest once it arrives.
  */
-export default function PressingSheet({ hit, release, loading, error, picking, onPick, onVersions, onClose }) {
+export default function PressingSheet({ records, hit, release, loading, error, picking, onPick, onVersions, onClose }) {
   const combined = splitCombinedTitle(hit.title);
   const artist = release?.artist || combined.artist;
   const title = release?.title || combined.title;
   const data = release || hit;
   const runouts = release?.runouts || [];
+  const mine = recordsOfAlbum(records, { masterId: release?.masterId || hit.masterId, artist, title });
 
   return (
     <Sheet
@@ -35,6 +39,19 @@ export default function PressingSheet({ hit, release, loading, error, picking, o
       }
     >
       <div className="sheet-body">
+        {mine.length > 0 && (
+          <div className="stack-xs" role="status">
+            <h3 className="t-label">Du har dette albumet registrert</h3>
+            <ul className="stack-xs">
+              {mine.map((r) => (
+                <li key={r.id} className="t-meta">
+                  <strong>{r.discogsId === data.id ? "Samme utgave" : "Annen utgave"}</strong> ·{" "}
+                  {RECORD_STATUS_LABEL[r.status]} · {pressingFacts(r)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <Facts
           className="facts facts-flush"
           rows={[

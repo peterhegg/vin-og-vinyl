@@ -53,6 +53,7 @@ export function mapReleaseToRecord(release) {
     genres: Array.isArray(release.genres) ? release.genres : [],
     styles: Array.isArray(release.styles) ? release.styles : [],
     discogsId: release.id ?? null,
+    discogsMasterId: release.masterId || null,
     discogsUrl: release.id ? `https://www.discogs.com/release/${release.id}` : null,
     barcode: release.barcode ?? null,
   };

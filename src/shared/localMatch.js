@@ -72,6 +72,23 @@ export function recordForHit(records, hit) {
   return records.find((r) => r.discogsId === id) || null;
 }
 
+// Letters and digits only, so punctuation and Discogs' "(2)" or "*" marks don't matter.
+const namePart = (v) => foldText(v).replace(/\(\d+\)/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * Every stored pressing of an album — "do I have this record at all?". The Discogs
+ * master id decides when both sides have one; otherwise artist and title.
+ */
+export function recordsOfAlbum(records, { masterId, artist, title }) {
+  const master = Number(masterId) || null;
+  const a = namePart(artist);
+  const t = namePart(title);
+  return records.filter((r) => {
+    if (master && r.discogsMasterId) return r.discogsMasterId === master;
+    return Boolean(a && t) && namePart(r.artist) === a && namePart(r.title) === t;
+  });
+}
+
 /**
  * An existing wine that `wine` (being saved) duplicates: same Vinmonopolet
  * product or same barcode, and not the wine itself.

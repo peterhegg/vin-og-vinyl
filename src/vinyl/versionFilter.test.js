@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { filterVersions } from "./versionFilter.js";
 import { projectRelease, projectVersions } from "../shared/discogsProjection.js";
+import { recordsOfAlbum } from "../shared/localMatch.js";
 
 const versions = [
   { id: 1, year: 1973, country: "UK", label: "Harvest", catalogNumber: "SHVL 804", formats: ["Vinyl", "LP"] },
@@ -64,4 +65,16 @@ test("projectRelease lists run-out strings only", () => {
   });
   assert.deepEqual(out.runouts, [{ value: "SHVL 804 A-2", description: "Side A" }]);
   assert.equal(out.notes.length, 600);
+});
+
+test("recordsOfAlbum finds other pressings, and tells same-named albums apart", () => {
+  const mine = [
+    { id: "a", artist: "Howard Shore", title: "The Fellowship Of The Ring", discogsMasterId: null },
+    { id: "b", artist: "Peter Gabriel", title: "Peter Gabriel", discogsMasterId: 1 },
+  ];
+  const ids = (q) => recordsOfAlbum(mine, q).map((r) => r.id);
+  assert.deepEqual(ids({ masterId: 7, artist: "Howard Shore (2)", title: "The Fellowship of the Ring" }), ["a"]);
+  assert.deepEqual(ids({ masterId: 2, artist: "Peter Gabriel", title: "Peter Gabriel" }), []);
+  assert.deepEqual(ids({ masterId: 1, artist: "", title: "" }), ["b"]);
+  assert.deepEqual(ids({ artist: "", title: "" }), []);
 });
