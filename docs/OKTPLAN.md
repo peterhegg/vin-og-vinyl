@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 02:24
+**Hjerteslag (hovedøkten):** 2026-12-20 02:59
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -49,15 +49,15 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | K | Strekkodeskanner (topp prioritet) | `local_46d0be5e-5859-4143-8f99-6aecc1562bf1` | Opus / xhigh | — | **ferdig** og publisert (`8c937e3`); test på din telefon gjenstår |
 | Q1 | Sikkerhet og bug, runde 1 | `local_381fc2dd-df65-4258-96c9-1bab16c28616` | Opus / xhigh | fiks: K ferdig | **ferdig** (`1df98ed`, `d667565`); røyktestet live av hovedøkten |
 | H | Utredning foto/synk | `local_b67ad815-0aad-4d74-a61f-d3533ecd63b2` | Opus / high | — | **ferdig** (`e7b322d`) |
-| F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **kjører** fra 2026-12-20 02:24 |
-| G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | venter på «Kjør» |
+| F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **ferdig** og publisert (`30a570e`); kontrollert live av hovedøkten |
+| G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | **starter etter kvotenullstilling 05:40**: send «Kjør» |
 | Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | venter på «Kjør» |
 | I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | venter på «Kjør» |
 | J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | venter på «Kjør» |
 
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
-**Neste steg (hovedøkten):** når F melder seg ferdig: sjekk commit, rent arbeidstre og grønn publisering, røyktest lagring og skanner-skjerm i publisert app, send så «Kjør» til G. Deretter Q2 → I → J på samme måte. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
+**Neste steg (hovedøkten):** etter 05:40 20.12: send «Kjør» til G (utgangspunkt `main` etter `30a570e`, forhåndsvisning `vin-og-vinyl` port 5177, behold «Lys · Etikett», ikke kjør git stash/reset/checkout/restore/clean). Når G er ferdig: sjekk commit, rent tre, grønn publisering, røyktest, så Q2 → I → J. J tar også: «Kjeller og grafitt» i `README.md`/`docs/PLAN.md`. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
 
 ## Styring
 
@@ -140,3 +140,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 02:08 — Stående tillatelse til deploy og modeller. F, G, Q2, I og J er bare opprettet og bruker ingenting før «Kjør»; maks 2 jobber samtidig.
 - 2026-12-20 02:14 — K ferdig. Worker deployet av hovedøkten (rollback: `npx wrangler rollback`), testet: vinsøk og sperre virker. Q1 del 2b startet.
 - 2026-12-20 02:24 — Q1 ferdig. Hovedøkten røyktestet live (lagring, ulagret-vakt, advarsel): ok. F startet. Lagt til forhåndsvisning `vin-og-vinyl` (port 5177) i `Apper/.claude/launch.json`.
+- 2026-12-20 02:59 — F ferdig. Kontrollert live: nytt design, skanner-skjerm og lagring virker. Femtimerskvoten er 94 %, så G venter til 05:40. (Service worker lar seg ikke registrere i hovedøktens nettleserrute, heller ikke for andre apper: miljøet, ikke appen.)
