@@ -368,7 +368,7 @@ Nytt felt `energy` er den eneste skjemaendringen. Den følger fast regel i R2: `
 
 ## 7. Avhengighet til økt O
 
-Valg 20: bilder og tre vinlister først. R starter når O har landet på `main`.
+Valg 20: bilder og tre vinlister først. R starter når O har landet på `main` **og brukeren har godkjent mockupene** (`docs/mockups/kveld.html`).
 
 R leser **O sine** utvalg og legger ikke til egne regler for hva som er i kjelleren. Forventet (navn bestemmes av O):
 
