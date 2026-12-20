@@ -302,6 +302,17 @@ Analyse av «Vin og vinyl» 20.12.2026, økt Q1 (del 1: bare lesing). Skills: `s
 
 ---
 
+## Venter på deg
+
+Dette krever deg. Q1 gjør det ikke selv.
+
+| # | Hva | Nøyaktig steg | Når |
+|---|---|---|---|
+| 1 | Valg: egen opprinnelse for appen (Q1-02) | Velg mellom (a) eget (under)domene på GitHub Pages, (b) et gratis Cloudflare Pages-prosjekt `<navn>.pages.dev`, eller (c) bli på `peterhegg.github.io` og godta risikoen. Både (a) og (b) betyr eksport på gammel adresse og import på ny. | Når du har tid. Til da: ikke slett nettstedsdata for `peterhegg.github.io`. |
+| 2 | Fjern Discogs-tokenet fra Workeren (Q1-01, punkt 1) | `wrangler secret delete DISCOGS_TOKEN` i appmappa | Først etter at vinylsøket er testet med ditt eget token i appen (`docs/DEPLOY.md` steg 8). |
+| 3 | Deploy Worker-fiksene (Q1-01, 03, 08, 09, 10) | `wrangler deploy` i appmappa | Etter at del 2 har committet Worker-endringene. |
+| 4 | Slett tokenet hos Discogs hvis du fjerner det i appen | discogs.com/settings/developers → slett tokenet | Bare hvis du fjerner det. |
+
 ## 4. Worker-endringer som krever deploy
 
 Q1-01, Q1-03, Q1-08, Q1-09 og Q1-10 endrer `cloudflare-worker.js` eller `wrangler.toml`. De virker først etter `wrangler deploy`. Q1 deployer ikke selv. `wrangler secret delete DISCOGS_TOKEN` (Q1-01 punkt 1) bør vente til vinylsøket er testet med tokenet på telefonen (C-økten, `DEPLOY.md` steg 8).
