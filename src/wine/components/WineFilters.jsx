@@ -1,4 +1,4 @@
-import { WINE_TYPES, WINE_STATUS, WINE_STATUS_LABEL } from "../wineSchema.js";
+import { WINE_TYPES } from "../wineSchema.js";
 import { SORT } from "../useWineDB.js";
 import Chip from "../../shared/components/Chip.jsx";
 import ChipGroup from "../../shared/components/ChipGroup.jsx";
@@ -19,14 +19,11 @@ const TEXT_FILTERS = [
 ];
 
 /**
- * The filters in use, as removable chips for the list's control row. The wish
- * list is left out: it has its own toggle in that row.
+ * The filters in use, as removable chips for the list's control row. The list
+ * itself is picked with the tabs, not here.
  */
 export function appliedWineFilters(filters, set) {
   const out = [];
-  if (filters.status === WINE_STATUS.TASTED) {
-    out.push({ key: "status", label: WINE_STATUS_LABEL[WINE_STATUS.TASTED], clear: () => set({ status: undefined }) });
-  }
   if (filters.type) out.push({ key: "type", label: filters.type, clear: () => set({ type: undefined }) });
   if (filters.wantAgain) {
     out.push({ key: "wantAgain", label: "Vil ha igjen", clear: () => set({ wantAgain: undefined }) });
@@ -41,15 +38,7 @@ export function appliedWineFilters(filters, set) {
 export default function WineFilters({ filters, set }) {
   return (
     <>
-      <ChipGroup
-        title="Status"
-        value={filters.status}
-        onChange={(status) => set({ status })}
-        options={[
-          { value: WINE_STATUS.TASTED, label: WINE_STATUS_LABEL[WINE_STATUS.TASTED] },
-          { value: WINE_STATUS.WISH, label: WINE_STATUS_LABEL[WINE_STATUS.WISH] },
-        ]}
-      >
+      <ChipGroup title="Merket" options={[]}>
         <Chip pressed={Boolean(filters.wantAgain)} onClick={() => set({ wantAgain: filters.wantAgain ? undefined : true })}>
           Vil ha igjen
         </Chip>

@@ -12,7 +12,8 @@
 //
 // Inputs
 //   incoming = {
-//     wines:      [{ entry, time, photos }],       entry from normalizeWine
+//     wines:      [{ entry, time, photos, hasOpenedAt }],  entry from normalizeWine
+//                 hasOpenedAt = false when the file predates opened bottles
 //     records:    [{ entry, full, time, photos }], full = cover data URL or null
 //                 photos = [{ id, full }] for entry.photoIds, or null when the
 //                 file predates extra photos
@@ -96,6 +97,17 @@ function withKeptPhotos(item, row) {
   return { ...item, entry: { ...item.entry, photoIds } };
 }
 
+/** A file without `openedAt` says nothing about the phone's, as with photos. */
+function withKeptOpened(item, row) {
+  if (item.hasOpenedAt !== false || !row?.openedAt) return item;
+  return { ...item, entry: { ...item.entry, openedAt: row.openedAt } };
+}
+
+/** The file's entry, with what the file is too old to know taken from the phone. */
+function completed(collection, item, row) {
+  return withKeptCover(collection, withKeptOpened(withKeptPhotos(item, row), row), row);
+}
+
 /** Write `item` over `row`, with the photo rows that come and go with it. */
 function put(ops, collection, item, row) {
   const mine = row?.photoIds ?? [];
@@ -177,7 +189,7 @@ export function planMerge(incoming, local) {
         continue;
       }
 
-      const { item, keptCover } = withKeptCover(collection, withKeptPhotos(them.item, row), row);
+      const { item, keptCover } = completed(collection, them.item, row);
       if (!row) {
         if (newer) {
           put(ops, collection, item, row);
@@ -218,7 +230,7 @@ export function planRestore(incoming, local) {
 
     for (const [id, raw] of last) {
       const row = rows.get(id);
-      const { item, keptCover } = withKeptCover(collection, withKeptPhotos(raw, row), row);
+      const { item, keptCover } = completed(collection, raw, row);
       if (row && sameContent(collection, item.entry, row)) {
         n.unchanged++;
         continue;

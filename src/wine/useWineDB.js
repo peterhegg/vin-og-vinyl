@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createWine } from "./wineSchema.js";
+import { createWine, isInList } from "./wineSchema.js";
 import { planPhotoChange } from "../shared/photos.js";
 import { dbGetPhotos, deleteWithPhotos } from "../shared/photoStore.js";
 import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
@@ -90,7 +90,7 @@ export function wineSearchText(w) {
 
 export function filterAndSortWines(wines, filters = {}) {
   const {
-    status,
+    list,
     type,
     country,
     region,
@@ -104,7 +104,7 @@ export function filterAndSortWines(wines, filters = {}) {
 
   // Matching folds case and accents ("rose" finds "Rosévin"); sorting keeps them.
   let out = wines.filter((w) => {
-    if (status && w.status !== status) return false;
+    if (list && !isInList(w, list)) return false;
     if (type && w.type !== type) return false;
     if (wantAgain && !w.wantAgain) return false;
     if (country && !fold(w.country).includes(fold(country))) return false;
@@ -135,7 +135,7 @@ export function filterAndSortWines(wines, filters = {}) {
   return out;
 }
 
-/** Async DB-backed query (uses status index, filters/sorts the rest). */
+/** Async DB-backed query. */
 export async function queryWines(filters = {}) {
   const all = await dbGetAllWines();
   return filterAndSortWines(all, filters);
@@ -203,10 +203,8 @@ export function useWineDB() {
   );
 
   const stats = useMemo(() => {
-    const tasted = wines.filter((w) => w.status === "smakt");
-    const wish = wines.filter((w) => w.status === "ønske");
-    const bottles = tasted.reduce((sum, w) => sum + (w.quantity || 0), 0);
-    return { total: wines.length, tasted: tasted.length, wish: wish.length, bottles };
+    const bottles = wines.reduce((sum, w) => sum + (w.quantity || 0), 0);
+    return { total: wines.length, bottles };
   }, [wines]);
 
   return {

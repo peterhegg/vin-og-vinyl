@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVinmonopolet, lookupVinmonopoletBarcode } from "../useVinmonopolet.js";
 import { filterAndSortWines } from "../useWineDB.js";
-import { WINE_STATUS_LABEL } from "../wineSchema.js";
-import { wineTitle } from "../wineText.js";
+import { wineListTag, wineTitle } from "../wineText.js";
 import { lookupWineBarcode } from "../openFoodFacts.js";
 import { winesByBarcode, wineForHit } from "../../shared/localMatch.js";
 import { formatNumber } from "../../shared/format.js";
@@ -17,7 +16,7 @@ const toItem = (w) => ({
   id: w.id,
   title: wineTitle(w),
   meta: [w.producer, w.type, w.cellarLocation].filter(Boolean).join(" · "),
-  tag: WINE_STATUS_LABEL[w.status],
+  tag: wineListTag(w),
 });
 
 const OFF_FAILED = {
@@ -231,7 +230,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
                   </span>
                 </span>
                 {wineForHit(wines, vmpProduct) && (
-                  <span className="badge">{WINE_STATUS_LABEL[wineForHit(wines, vmpProduct).status]}</span>
+                  <span className="badge">{wineListTag(wineForHit(wines, vmpProduct))}</span>
                 )}
               </button>
             </li>
@@ -292,7 +291,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
                     <span className="hit-text">
                       <span className="t-name">{r.name}</span>
                     </span>
-                    {owned && <span className="badge">{WINE_STATUS_LABEL[owned.status]}</span>}
+                    {owned && <span className="badge">{wineListTag(owned)}</span>}
                   </button>
                 </li>
               );

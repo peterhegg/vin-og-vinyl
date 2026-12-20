@@ -7,15 +7,42 @@ import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import Facts from "../../shared/components/Facts.jsx";
 import PhotoGallery from "../../shared/components/PhotoGallery.jsx";
 import RatingSheet from "../../shared/components/RatingSheet.jsx";
-import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
 import TopBar from "../../shared/components/TopBar.jsx";
-import { WINE_STATUS, WINE_STATUS_LABEL, TASTE_FIELDS } from "../wineSchema.js";
+import {
+  WINE_STATUS,
+  WINE_LIST_LABEL,
+  TASTE_FIELDS,
+  inCellar,
+  inMyWines,
+  listsOf,
+  onWishList,
+} from "../wineSchema.js";
 import { wineDot, wineTitle } from "../wineText.js";
 
-/** Full-page single-wine view. Rating, note and status are edited in sheets. */
-export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWantAgain, onSetStatus, onBack, onChangePhotos }) {
-  const [sheet, setSheet] = useState(null); // "rating" | "notes" | "status" | null
+/** What the "opened a bottle" sheet says will happen. */
+function afterOpening(wine) {
+  const left = wine.quantity - 1;
+  if (left > 0) return `${plural(left, "flaske", "flasker")} igjen i Vinkjelleren. Hva synes du?`;
+  return "Det var den siste flasken. Vinen blir liggende i Dine viner. Hva synes du?";
+}
+
+/** Full-page single-wine view. Rating, note and the lists are edited in sheets. */
+export default function WineDetail({
+  wine,
+  onEdit,
+  onDelete,
+  onRate,
+  onOpenBottle,
+  onBought,
+  onToggleWantAgain,
+  onSetStatus,
+  onBack,
+  onChangePhotos,
+}) {
+  const [sheet, setSheet] = useState(null); // "rating" | "notes" | "open" | "lists" | null
+  // Worded when the sheet opens, so it does not change while the save goes through.
+  const [openIntro, setOpenIntro] = useState("");
   const headingRef = useFocusOnMount();
   // Every write here can fail (storage full, DB blocked); say so instead of
   // failing silently (K-06).
@@ -42,11 +69,14 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
             {wineTitle(wine)}
           </h1>
           {origin && <p className="t-meta soft">{origin}</p>}
-          {wine.wantAgain && (
-            <p>
-              <span className="badge">Vil ha igjen</span>
-            </p>
-          )}
+          <p className="ident-tags">
+            {listsOf(wine).map((list) => (
+              <span key={list} className="badge">
+                {WINE_LIST_LABEL[list]}
+              </span>
+            ))}
+            {wine.wantAgain && <span className="badge">Vil ha igjen</span>}
+          </p>
         </div>
 
         <div className="stats">
@@ -60,12 +90,45 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
             <span className="stat-value t-num">{wine.quantity}</span>
             <span className="t-small soft">{wine.quantity === 1 ? "flaske" : "flasker"}</span>
           </div>
-          <button type="button" className="stat" aria-haspopup="dialog" onClick={() => setSheet("status")}>
-            <span className="t-small soft">Status</span>
-            <span className="stat-value stat-text">{WINE_STATUS_LABEL[wine.status]}</span>
+          <button type="button" className="stat" aria-haspopup="dialog" onClick={() => setSheet("lists")}>
+            <span className="t-small soft">Ønskeliste</span>
+            <span className="stat-value stat-text">{onWishList(wine) ? "Ja" : "Nei"}</span>
             <span className="t-small stat-link">Endre</span>
           </button>
         </div>
+
+        {(inCellar(wine) || onWishList(wine)) && (
+          <div className="detail-actions-inline">
+            {inCellar(wine) && (
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setOpenIntro(afterOpening(wine));
+                  setSheet("open");
+                }}
+              >
+                Åpnet en flaske
+              </button>
+            )}
+            {onWishList(wine) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                disabled={busy}
+                onClick={() => run(onBought, "Klarte ikke å flytte vinen. Prøv igjen.")}
+              >
+                {inCellar(wine) ? "Fjern fra ønskelisten" : "Kjøpt – legg i Vinkjelleren"}
+              </button>
+            )}
+            {error && sheet == null && (
+              <p className="error-text" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
 
         <section className="sec" aria-labelledby="notes-title">
           <div className="sec-head">
@@ -81,7 +144,8 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
 
         <Facts
           rows={[
-            ["Smakt", wine.status === WINE_STATUS.TASTED ? formatDate(wine.tastedAt) : null],
+            ["Smakt", inMyWines(wine) && wine.tastedAt ? formatDate(wine.tastedAt) : null],
+            ["Sist åpnet", wine.openedAt ? formatDate(wine.openedAt) : null],
             [
               "Type",
               wine.type ? (
@@ -139,21 +203,35 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
         />
       )}
 
-      {sheet === "status" && (
-        <Sheet title="Status" onClose={() => setSheet(null)}>
+      {sheet === "open" && (
+        <RatingSheet
+          title="Åpnet en flaske"
+          intro={openIntro}
+          saveLabel="Tell ned og lagre"
+          rating={wine.myScore}
+          notes={wine.myNotes}
+          onSave={onOpenBottle}
+          onClose={() => setSheet(null)}
+        />
+      )}
+
+      {sheet === "lists" && (
+        <Sheet title="Ønskeliste" onClose={() => setSheet(null)}>
           <div className="sheet-body">
-            <SegmentedToggle
-              ariaLabel="Status"
-              value={wine.status}
-              disabled={busy}
-              onChange={(status) =>
-                status !== wine.status && run(() => onSetStatus(status), "Klarte ikke å endre status. Prøv igjen.")
-              }
-              options={[
-                { value: WINE_STATUS.TASTED, label: WINE_STATUS_LABEL[WINE_STATUS.TASTED] },
-                { value: WINE_STATUS.WISH, label: WINE_STATUS_LABEL[WINE_STATUS.WISH] },
-              ]}
-            />
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={onWishList(wine)}
+                disabled={busy}
+                onChange={(e) =>
+                  run(
+                    () => onSetStatus(e.target.checked ? WINE_STATUS.WISH : WINE_STATUS.TASTED),
+                    "Klarte ikke å lagre endringen. Prøv igjen."
+                  )
+                }
+              />
+              På ønskelisten
+            </label>
             <label className="check-row">
               <input
                 type="checkbox"

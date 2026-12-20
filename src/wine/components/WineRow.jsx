@@ -4,7 +4,7 @@ import { formatKr, plural } from "../../shared/format.js";
 import { wineBadge, wineDot, wineTitle } from "../wineText.js";
 
 /** One wine in a list: label thumbnail, name, type and producer, what is in stock. */
-export default function WineRow({ wine, onOpen }) {
+export default function WineRow({ wine, list, onOpen }) {
   const dot = wineDot(wine.type);
   const meta = [wine.type, wine.producer].filter(Boolean).join(" · ");
   const stock = [
@@ -14,7 +14,7 @@ export default function WineRow({ wine, onOpen }) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const badge = wineBadge(wine);
+  const badge = wineBadge(wine, list);
 
   return (
     <button type="button" className="row" onClick={() => onOpen(wine)}>

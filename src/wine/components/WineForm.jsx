@@ -9,7 +9,7 @@ import {
   WINE_STATUS_LABEL,
   TASTE_FIELDS,
 } from "../wineSchema.js";
-import { wineTitle } from "../wineText.js";
+import { wineListsText, wineTitle } from "../wineText.js";
 import { findDuplicateWine } from "../../shared/localMatch.js";
 import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
 import { useSaveGuard } from "../../shared/useSaveGuard.js";
@@ -121,7 +121,7 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
         {duplicate && (
           <DuplicateNotice
             title={wineTitle(duplicate)}
-            status={WINE_STATUS_LABEL[duplicate.status]}
+            status={wineListsText(duplicate)}
             where="vinen"
             onOpen={onOpenExisting ? () => onOpenExisting(duplicate.id) : null}
           />
@@ -215,11 +215,9 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
             Kjøp og lagring
           </h2>
           <div className="field">
-            <span className="field-label" id="status-label">
-              Status
-            </span>
+            <span className="field-label">Liste</span>
             <SegmentedToggle
-              ariaLabel="Status"
+              ariaLabel="Liste"
               value={wine.status}
               onChange={(status) => set({ status })}
               options={[
@@ -227,6 +225,9 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
                 { value: WINE_STATUS.WISH, label: WINE_STATUS_LABEL[WINE_STATUS.WISH] },
               ]}
             />
+            <p className="hint" role="status">
+              Vises i {wineListsText(wine)}.
+            </p>
           </div>
           <div className="cols-2">
             <div className="field">

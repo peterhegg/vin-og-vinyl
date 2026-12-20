@@ -6,7 +6,9 @@ import Icon from "./Icon.jsx";
  * then the entries, the "nothing matches" state or the first-run state. Knows
  * no domain fields (ADR-5); the collection passes texts and the rendered rows.
  *
- * `text`: { summary, noMatch, emptyTitle, emptyBody, addLabel }. `onStats`
+ * `text`: { summary, noMatch, emptyTitle, emptyBody, addLabel, emptyList? }.
+ * `emptyList` replaces "nothing matches" when the part of the collection shown
+ * is empty without any search or filter. `onStats`
  * opens the statistics of the collection, next to the summary line.
  */
 export default function CollectionList({
@@ -62,7 +64,16 @@ export default function CollectionList({
         </button>
       </div>
       {notices}
-      {shown === 0 ? (
+      {shown === 0 && text.emptyList ? (
+        <div className="empty">
+          <p>{text.emptyList}</p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-secondary btn-block" onClick={onAdd}>
+              {text.addLabel}
+            </button>
+          </div>
+        </div>
+      ) : shown === 0 ? (
         <div className="empty">
           <p>{text.noMatch}</p>
           <div className="empty-actions">

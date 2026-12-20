@@ -24,10 +24,10 @@ export default function WineStats({ wines, onOpen }) {
           { label: "Snittvurdering", value: formatAverage(s.rating.average) },
         ]}
       />
-      {(s.wish > 0 || s.wantAgain > 0) && (
+      {(s.wishOnly > 0 || s.wantAgain > 0) && (
         <p className="chart-note figures-note">
           {[
-            s.wish > 0 ? `${s.wish} på ønskelisten (ikke talt med her)` : null,
+            s.wishOnly > 0 ? `${s.wishOnly} bare på ønskelisten (ikke talt med her)` : null,
             s.wantAgain > 0 ? `${s.wantAgain} du vil ha igjen` : null,
           ]
             .filter(Boolean)

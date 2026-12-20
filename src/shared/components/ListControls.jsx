@@ -5,13 +5,13 @@ import Sheet from "./Sheet.jsx";
 
 /**
  * The one row of controls above a collection list: Filter, the applied filters,
- * sorting and the wish-list shortcut. Filters and sorting open in bottom
+ * sorting and, where the collection wants it, the wish-list shortcut. Filters and sorting open in bottom
  * sheets, so the list keeps the screen.
  *
  * Knows no domain fields (ADR-5):
  * - `applied`: [{ key, label, clear() }] — filters shown as removable chips
  * - `sortOptions`: [{ value, label, short? }]
- * - `wish`: { on, toggle() } — the "Ønskeliste" shortcut
+ * - `wish`: { on, toggle() } — optional "Ønskeliste" shortcut
  * - `filterFields`: the body of the filter sheet
  * - `resultLabel`: text of the sheet's button, e.g. "Vis 18 viner"
  */
@@ -54,9 +54,11 @@ export default function ListControls({
         >
           {currentSort.short ?? currentSort.label}
         </Chip>
-        <Chip pressed={wish.on} onClick={wish.toggle}>
-          Ønskeliste
-        </Chip>
+        {wish && (
+          <Chip pressed={wish.on} onClick={wish.toggle}>
+            Ønskeliste
+          </Chip>
+        )}
       </div>
 
       {sheet === "filter" && (

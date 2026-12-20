@@ -1,11 +1,22 @@
 import { useMemo, useState } from "react";
 import { filterAndSortWines, SORT } from "./useWineDB.js";
-import { WINE_STATUS, withStatus } from "./wineSchema.js";
+import {
+  WINE_LIST,
+  WINE_LIST_LABEL,
+  WINE_STATUS,
+  firstFilledList,
+  isInList,
+  listsOf,
+  markBought,
+  openBottle,
+  withStatus,
+} from "./wineSchema.js";
 import { plural } from "../shared/format.js";
 import CollectionHeader from "../shared/components/CollectionHeader.jsx";
 import CollectionList from "../shared/components/CollectionList.jsx";
 import ListControls from "../shared/components/ListControls.jsx";
 import MissingEntry from "../shared/components/MissingEntry.jsx";
+import Tabs from "../shared/components/Tabs.jsx";
 import WineAdd from "./components/WineAdd.jsx";
 import WineForm from "./components/WineForm.jsx";
 import WineRow from "./components/WineRow.jsx";
@@ -13,6 +24,21 @@ import WineDetail from "./components/WineDetail.jsx";
 import WineFilters, { appliedWineFilters, WINE_SORT_OPTIONS } from "./components/WineFilters.jsx";
 
 export const WINE_FILTER_DEFAULTS = { sort: SORT.NEWEST };
+
+const PANEL_ID = "wine-list-panel";
+
+/** What a new wine starts with when it is added from one of the lists. */
+const NEW_IN_LIST = {
+  [WINE_LIST.CELLAR]: { quantity: 1 },
+  [WINE_LIST.MINE]: {},
+  [WINE_LIST.WISH]: { status: WINE_STATUS.WISH },
+};
+
+const EMPTY_LIST = {
+  [WINE_LIST.CELLAR]: "Ingen flasker i kjelleren. En vin kommer hit når den har minst én flaske.",
+  [WINE_LIST.MINE]: "Ingen viner her ennå. En vin kommer hit når du har vurdert den eller åpnet en flaske.",
+  [WINE_LIST.WISH]: "Ønskelisten er tom. Legg inn viner du vil kjøpe.",
+};
 
 // Content for the wine collection. Navigation chrome (bottom nav) lives in App;
 // this renders whichever screen `nav` points at.
@@ -40,7 +66,13 @@ export default function WineScreen({
   // moment between the delete and the step back.
   const [deletedId, setDeletedId] = useState(null);
 
-  const visible = useMemo(() => filterAndSortWines(wines, filters), [wines, filters]);
+  // Search and filters work on all three lists, so the tab counts say where the hits are.
+  const list = filters.list ?? firstFilledList(wines);
+  const matching = useMemo(
+    () => filterAndSortWines(wines, { ...filters, list: undefined }),
+    [wines, filters]
+  );
+  const visible = matching.filter((w) => isInList(w, list));
   const detailWine = wines.find((w) => w.id === nav.detailId) || null;
   const set = (patch) => onFilters({ ...filters, ...patch });
 
@@ -49,7 +81,11 @@ export default function WineScreen({
     const next = withStatus(wine);
     const existing = wine.id && wines.some((w) => w.id === wine.id);
     if (existing) await updateWine(next);
-    else await addWine(next);
+    else {
+      await addWine(next);
+      // Show the list the new wine landed in.
+      if (!isInList(next, list)) set({ list: listsOf(next)[0] });
+    }
     // A new wine from the add screen: back to where the plus button was pressed.
     if (!existing && nav.tab === "add") onLeaveAdd();
     else onBack();
@@ -72,8 +108,10 @@ export default function WineScreen({
           setDeletedId(id);
           onLeaveDetail();
         }}
-        onRate={(myScore, myNotes) => updateWine({ ...detailWine, myScore, myNotes })}
-        onToggleWantAgain={(wantAgain) => updateWine({ ...detailWine, wantAgain })}
+        onRate={(myScore, myNotes) => updateWine(withStatus({ ...detailWine, myScore, myNotes }))}
+        onOpenBottle={(myScore, myNotes) => updateWine(withStatus({ ...openBottle(detailWine), myScore, myNotes }))}
+        onBought={() => updateWine(withStatus(markBought(detailWine)))}
+        onToggleWantAgain={(wantAgain) => updateWine(withStatus({ ...detailWine, wantAgain }))}
         onSetStatus={(status) => updateWine(withStatus(detailWine, status))}
       />
     );
@@ -97,8 +135,8 @@ export default function WineScreen({
         wines={wines}
         add={nav.add}
         online={online}
-        onSelect={(product) => onOpenForm({ initial: product })}
-        onManual={(initial) => onOpenForm({ initial })}
+        onSelect={(product) => onOpenForm({ initial: { ...NEW_IN_LIST[list], ...product } })}
+        onManual={(initial) => onOpenForm({ initial: { ...NEW_IN_LIST[list], ...initial } })}
         onOpenExisting={onOpenDetail}
         onRemember={onRememberAdd}
         onBack={onBack}
@@ -107,11 +145,12 @@ export default function WineScreen({
   }
 
   const applied = appliedWineFilters(filters, set);
-  const narrowed = Boolean(filters.search) || applied.length > 0 || filters.status === WINE_STATUS.WISH;
+  const narrowed = Boolean(filters.search) || applied.length > 0;
   const count = (n) => plural(n, "vin", "viner");
+  const inList = wines.filter((w) => isInList(w, list)).length;
   const summary = narrowed
-    ? `${visible.length} av ${count(wines.length)}`
-    : [count(wines.length), stats.bottles > 0 ? plural(stats.bottles, "flaske", "flasker") : null]
+    ? `${visible.length} av ${count(inList)}`
+    : [count(inList), list === WINE_LIST.CELLAR && stats.bottles > 0 ? plural(stats.bottles, "flaske", "flasker") : null]
         .filter(Boolean)
         .join(" · ");
   const ready = !loading && !error && wines.length > 0;
@@ -127,47 +166,59 @@ export default function WineScreen({
         showActions={ready}
       />
       {ready && (
+        <Tabs
+          ariaLabel="Vinlister"
+          panelId={PANEL_ID}
+          value={list}
+          onChange={(next) => set({ list: next })}
+          options={Object.values(WINE_LIST).map((value) => ({
+            value,
+            label: WINE_LIST_LABEL[value],
+            count: matching.filter((w) => isInList(w, value)).length,
+          }))}
+        />
+      )}
+      {ready && (
         <ListControls
           applied={applied}
           filterCount={applied.length}
-          onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, sort: filters.sort, search: filters.search })}
+          onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, list, sort: filters.sort, search: filters.search })}
           sort={filters.sort}
           sortOptions={WINE_SORT_OPTIONS}
           onSort={(sort) => set({ sort })}
-          wish={{
-            on: filters.status === WINE_STATUS.WISH,
-            toggle: () => set({ status: filters.status === WINE_STATUS.WISH ? undefined : WINE_STATUS.WISH }),
-          }}
           filterFields={<WineFilters filters={filters} set={set} />}
           resultLabel={`Vis ${count(visible.length)}`}
         />
       )}
-      <CollectionList
-        loading={loading}
-        error={error}
-        total={wines.length}
-        shown={visible.length}
-        notices={notices}
-        onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, sort: filters.sort })}
-        onAdd={onOpenAdd}
-        onImport={onImport}
-        onStats={() => onStats("wine")}
-        text={{
-          summary,
-          noMatch: "Ingen viner passer søket og filtrene du har satt.",
-          emptyTitle: "Ingen viner ennå",
-          emptyBody: "Skann strekkoden på en flaske, søk hos Vinmonopolet eller legg inn vinen selv.",
-          addLabel: "Legg til vin",
-        }}
-      >
-        <ul className="list">
-          {visible.map((w) => (
-            <li key={w.id}>
-              <WineRow wine={w} onOpen={(wine) => onOpenDetail(wine.id)} />
-            </li>
-          ))}
-        </ul>
-      </CollectionList>
+      <div id={PANEL_ID} role={ready ? "tabpanel" : undefined} aria-label={ready ? WINE_LIST_LABEL[list] : undefined}>
+        <CollectionList
+          loading={loading}
+          error={error}
+          total={wines.length}
+          shown={visible.length}
+          notices={notices}
+          onReset={() => onFilters({ ...WINE_FILTER_DEFAULTS, list, sort: filters.sort })}
+          onAdd={onOpenAdd}
+          onImport={onImport}
+          onStats={() => onStats("wine")}
+          text={{
+            summary,
+            noMatch: "Ingen viner passer søket og filtrene du har satt.",
+            emptyTitle: "Ingen viner ennå",
+            emptyBody: "Skann strekkoden på en flaske, søk hos Vinmonopolet eller legg inn vinen selv.",
+            addLabel: "Legg til vin",
+            emptyList: !narrowed && inList === 0 ? EMPTY_LIST[list] : null,
+          }}
+        >
+          <ul className="list">
+            {visible.map((w) => (
+              <li key={w.id}>
+                <WineRow wine={w} list={list} onOpen={(wine) => onOpenDetail(wine.id)} />
+              </li>
+            ))}
+          </ul>
+        </CollectionList>
+      </div>
     </div>
   );
 }

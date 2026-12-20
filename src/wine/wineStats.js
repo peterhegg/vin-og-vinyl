@@ -1,6 +1,6 @@
 // What the statistics screen says about the wines. Pure, so it can be run in Node.
 
-import { WINE_STATUS } from "./wineSchema.js";
+import { inCellar, inMyWines, onWishList } from "./wineSchema.js";
 import { countValues, ratingSummary, valueSummary } from "../shared/stats.js";
 
 export const DRINK = {
@@ -30,12 +30,13 @@ export function drinkState(wine, year) {
 }
 
 /**
- * The wish list is not part of the collection: it is only counted. Distributions
- * count wines; value and drinking window count the bottles in stock.
+ * A wine that is only on the wish list is not part of the collection: it is only
+ * counted. Distributions count wines; value and drinking window count the bottles
+ * in stock.
  */
 export function wineStats(wines, year = new Date().getFullYear()) {
-  const own = wines.filter((w) => w.status !== WINE_STATUS.WISH);
-  const cellar = own.filter((w) => w.quantity > 0);
+  const own = wines.filter((w) => inCellar(w) || inMyWines(w));
+  const cellar = own.filter(inCellar);
   const bottles = cellar.reduce((sum, w) => sum + w.quantity, 0);
 
   const byState = new Map(Object.values(DRINK).map((s) => [s, 0]));
@@ -51,7 +52,8 @@ export function wineStats(wines, year = new Date().getFullYear()) {
 
   return {
     count: own.length,
-    wish: wines.length - own.length,
+    wish: wines.filter(onWishList).length,
+    wishOnly: wines.length - own.length,
     bottles,
     wantAgain: own.filter((w) => w.wantAgain).length,
     rating: ratingSummary(own, (w) => w.myScore),

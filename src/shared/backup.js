@@ -15,6 +15,10 @@
 //     "tombstones": [ { "collection": "wine", "id": "…", "deletedAt": "…" } ]   optional
 //   }
 //
+// `openedAt` on a wine is optional too. The three wine lists are not stored: they
+// follow from `status`, `quantity`, the rating and `openedAt`, so older files
+// sort themselves.
+//
 // `photoIds` and `photos` are optional additions to version 2 as well: an older
 // app keeps the main photo and skips the rest.
 //
@@ -305,7 +309,8 @@ export async function normalizeImport({ wines = [], records = [], tombstones = [
     if (!entry) continue;
     const time = changedAtOf(raw);
     entry.updatedAt = time;
-    wineItems.push({ entry, time, photos: filePhotos(raw) });
+    // Files from before the wine lists say nothing about opened bottles.
+    wineItems.push({ entry, time, photos: filePhotos(raw), hasOpenedAt: "openedAt" in raw });
   }
 
   const recordItems = [];

@@ -375,6 +375,44 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .sheet:focus, .scanner:focus {
 .searchfield input:last-child { margin-right: 14px; }
 .searchfield input::-webkit-search-cancel-button { appearance: none; display: none; }
 
+/* Which part of the collection the list shows. Underlined, not filled: it is a
+   place, not a filter. */
+.tabs {
+  display: flex;
+  margin-bottom: 4px;
+  padding: 0 calc(var(--gutter) - 8px);
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: 0 4px;
+  color: var(--text-soft);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: 600;
+}
+.tab-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  column-gap: 6px;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+}
+.tab-count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.tabs button[aria-selected="true"] { color: var(--text); }
+.tabs button[aria-selected="true"] .tab-label { border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline-offset: -2px; }
+
+.ident-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.detail-actions-inline { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--gutter) 0; }
+
 .summary {
   min-height: 28px;
   padding: 0 var(--gutter) 8px;

@@ -52,25 +52,69 @@ export const WINE_STATUS = {
 };
 
 export const WINE_STATUS_LABEL = {
-  [WINE_STATUS.TASTED]: "Smakt",
+  [WINE_STATUS.TASTED]: "Min samling",
   [WINE_STATUS.WISH]: "Ønskeliste",
 };
+
+/**
+ * The three wine lists. Membership is worked out from what is stored, never saved
+ * on the wine: older entries and backup files sort themselves, and nothing has to
+ * be migrated. A wine is always in at least one list, and can be in several.
+ */
+export const WINE_LIST = { CELLAR: "cellar", MINE: "mine", WISH: "wish" };
+
+export const WINE_LIST_LABEL = {
+  [WINE_LIST.CELLAR]: "Vinkjelleren",
+  [WINE_LIST.MINE]: "Dine viner",
+  [WINE_LIST.WISH]: "Ønskeliste",
+};
+
+export const inCellar = (w) => w.quantity > 0;
+
+export const onWishList = (w) => w.status === WINE_STATUS.WISH;
+
+/** Tasted: rated, wanted again or a bottle opened. An empty, owned wine lands here too. */
+export const inMyWines = (w) =>
+  w.myScore != null || Boolean(w.wantAgain) || Boolean(w.openedAt) || (!onWishList(w) && !inCellar(w));
+
+const IN_LIST = {
+  [WINE_LIST.CELLAR]: inCellar,
+  [WINE_LIST.MINE]: inMyWines,
+  [WINE_LIST.WISH]: onWishList,
+};
+
+export const isInList = (wine, list) => IN_LIST[list](wine);
+
+/** The lists a wine is in, in the order they are shown. */
+export const listsOf = (wine) => Object.values(WINE_LIST).filter((list) => isInList(wine, list));
+
+/** The list to show before the user has picked one: the first with something in it. */
+export const firstFilledList = (wines) =>
+  Object.values(WINE_LIST).find((list) => wines.some((w) => isInList(w, list))) ?? WINE_LIST.CELLAR;
+
+/** One bottle less, and the wine counts as tasted from now on. */
+export function openBottle(wine, now = new Date().toISOString()) {
+  return { ...wine, quantity: Math.max(0, wine.quantity - 1), openedAt: now };
+}
+
+/** A wish that was bought: off the wish list, with at least one bottle. */
+export function markBought(wine) {
+  return { ...wine, status: WINE_STATUS.TASTED, quantity: Math.max(1, wine.quantity) };
+}
 
 /** Upper bound for a vintage the user can type: nothing is bottled further ahead. */
 export const vintageMax = () => new Date().getFullYear() + 1;
 export const YEAR_RANGE = YEAR;
 
 /**
- * The one rule for `tastedAt`: a tasted wine keeps its first tasting date (or
- * gets today), a wish-list wine has none. Used by the form, the screen and the
- * detail view's status switch.
+ * The one rule for `tastedAt`: a wine in "Dine viner" keeps its first tasting
+ * date (or gets today), a wish-list wine has none, and a bottle still waiting in
+ * the cellar gets one first when it is tasted.
  */
 export function withStatus(wine, status = wine.status) {
-  return {
-    ...wine,
-    status,
-    tastedAt: status === WINE_STATUS.TASTED ? wine.tastedAt ?? new Date().toISOString() : null,
-  };
+  const next = { ...wine, status };
+  if (status === WINE_STATUS.WISH) return { ...next, tastedAt: null };
+  return { ...next, tastedAt: wine.tastedAt ?? (inMyWines(next) ? new Date().toISOString() : null) };
 }
 
 export const WINE_TYPES = [
@@ -101,6 +145,7 @@ export function createWine(partial = {}) {
     // none and count as last changed when they were added.
     updatedAt: changedAt(partial.updatedAt, addedAt),
     tastedAt: safeIsoDate(partial.tastedAt),
+    openedAt: safeIsoDate(partial.openedAt), // last "Åpnet en flaske"
 
     // From Vinmonopolet or manual entry
     name: safeText(partial.name, 300),
