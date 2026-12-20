@@ -61,10 +61,10 @@ test("projectRelease lists run-out strings only", () => {
       { type: "Barcode", value: "5099902895017" },
       { type: "Matrix / Runout", value: "" },
     ],
-    notes: "n".repeat(900),
+    notes: "n".repeat(3000),
   });
   assert.deepEqual(out.runouts, [{ value: "SHVL 804 A-2", description: "Side A" }]);
-  assert.equal(out.notes.length, 600);
+  assert.equal(out.notes.length, 2000);
 });
 
 test("recordsOfAlbum finds other pressings, and tells same-named albums apart", () => {

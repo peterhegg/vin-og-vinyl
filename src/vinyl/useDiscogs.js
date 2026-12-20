@@ -32,6 +32,19 @@ export function splitCombinedTitle(combined) {
   return { artist: s.slice(0, i).trim(), title: s.slice(i + 3).trim() };
 }
 
+/** The fields only a full release carries; also used to fill in an older record. */
+export function releaseDetails(release) {
+  return {
+    releasedDate: release.releasedDate ?? "",
+    tracks: release.tracks ?? [],
+    credits: release.credits ?? [],
+    companies: release.companies ?? [],
+    runouts: release.runouts ?? [],
+    releaseNotes: release.notes ?? "",
+    discogsMasterId: release.masterId || null,
+  };
+}
+
 /** Map a proxy release (or search hit) onto the fields recordSchema understands. */
 export function mapReleaseToRecord(release) {
   if (!release || typeof release !== "object") return null;
@@ -53,7 +66,7 @@ export function mapReleaseToRecord(release) {
     genres: Array.isArray(release.genres) ? release.genres : [],
     styles: Array.isArray(release.styles) ? release.styles : [],
     discogsId: release.id ?? null,
-    discogsMasterId: release.masterId || null,
+    ...releaseDetails(release),
     discogsUrl: release.id ? `https://www.discogs.com/release/${release.id}` : null,
     barcode: release.barcode ?? null,
   };

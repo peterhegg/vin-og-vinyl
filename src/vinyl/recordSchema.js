@@ -111,6 +111,40 @@ function grade(v) {
   return GOLDMINE.includes(v) ? v : null;
 }
 
+// What a Discogs release says about the pressing, kept so it can be read offline.
+const boundedRows = (v, max, shape) => {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const item of v) {
+    const row = item && typeof item === "object" ? shape(item) : null;
+    if (row) out.push(row);
+    if (out.length >= max) break;
+  }
+  return out;
+};
+
+const track = (t) => {
+  const row = {
+    position: safeText(t.position, 20),
+    title: safeText(t.title, 300),
+    duration: safeText(t.duration, 12),
+    artists: safeText(t.artists, 300),
+    credits: safeText(t.credits, 300),
+    heading: t.heading === true,
+  };
+  return row.title || row.position ? row : null;
+};
+
+const nameAndRole = (r) => {
+  const row = { name: safeText(r.name, 200), role: safeText(r.role, 300) };
+  return row.name ? row : null;
+};
+
+const runout = (r) => {
+  const row = { value: safeText(r.value, 200), description: safeText(r.description, 100) };
+  return row.value ? row : null;
+};
+
 /**
  * Returns a fresh, fully-shaped record. Every persisted record has exactly these
  * keys, with exactly these types, so queries and indexes stay stable.
@@ -142,6 +176,12 @@ export function createRecord(partial = {}) {
     catalogNumber: safeText(partial.catalogNumber, 100),
     formats: stringList(partial.formats),
     pressingNote: safeText(partial.pressingNote),
+    releasedDate: safeText(partial.releasedDate, 10),
+    tracks: boundedRows(partial.tracks, 200, track),
+    credits: boundedRows(partial.credits, 150, nameAndRole),
+    companies: boundedRows(partial.companies, 40, nameAndRole),
+    runouts: boundedRows(partial.runouts, 24, runout),
+    releaseNotes: safeText(partial.releaseNotes, 2000),
     country: safeText(partial.country, 100),
     genres: stringList(partial.genres),
     styles: stringList(partial.styles),

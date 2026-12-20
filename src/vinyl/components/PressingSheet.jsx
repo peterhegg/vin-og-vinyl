@@ -5,6 +5,7 @@ import { splitCombinedTitle } from "../useDiscogs.js";
 import { recordsOfAlbum } from "../../shared/localMatch.js";
 import { pressingFacts } from "../recordText.js";
 import { RECORD_STATUS_LABEL } from "../recordSchema.js";
+import ReleaseDetails from "./ReleaseDetails.jsx";
 
 /**
  * One pressing, shown before it is picked, so it can be checked against the disc
@@ -18,7 +19,6 @@ export default function PressingSheet({ records, hit, release, loading, error, p
   const artist = release?.artist || combined.artist;
   const title = release?.title || combined.title;
   const data = release || hit;
-  const runouts = release?.runouts || [];
   const mine = recordsOfAlbum(records, { masterId: release?.masterId || hit.masterId, artist, title });
 
   return (
@@ -65,31 +65,17 @@ export default function PressingSheet({ records, hit, release, loading, error, p
         />
         {loading && <p className="hint">Henter detaljer…</p>}
         {error && <p className="error-text">{error}</p>}
-        {release && (
-          <div className="stack-xs">
-            <h3 className="t-label">Utløpsrillen (matriks)</h3>
-            {runouts.length > 0 ? (
-              <>
-                <p className="hint">Sammenlign med det som er risset inn mellom musikken og etiketten.</p>
-                <ul className="stack-sm">
-                  {runouts.map((r, i) => (
-                    <li key={i}>
-                      <span className="pre-wrap">{r.value}</span>
-                      {r.description && <span className="t-small soft"> ({r.description})</span>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="hint">Discogs har ingen matriksnumre for denne utgaven.</p>
-            )}
-          </div>
+        {release && <ReleaseDetails data={release} />}
+        {release?.community?.have > 0 && (
+          <p className="t-meta soft">
+            På Discogs: {release.community.have} har denne utgaven, {release.community.want} ønsker seg den
+            {release.community.rating != null &&
+              `, vurdert ${release.community.rating.toLocaleString("nb-NO", { maximumFractionDigits: 1 })} av 5`}
+            .
+          </p>
         )}
-        {release?.notes && (
-          <div className="stack-xs">
-            <h3 className="t-label">Merknader fra Discogs</h3>
-            <p className="t-meta pre-wrap">{release.notes}</p>
-          </div>
+        {release && !release.runouts?.length && (
+          <p className="hint">Discogs har ingen matriksnumre for denne utgaven.</p>
         )}
         {data.id && (
           <div className="menu">

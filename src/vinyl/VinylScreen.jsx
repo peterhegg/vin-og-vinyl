@@ -89,6 +89,7 @@ export default function VinylScreen({
         }}
         onRate={(myRating, myNotes) => updateRecord({ ...detailRecord, myRating, myNotes })}
         onSetStatus={(status) => updateRecord({ ...detailRecord, status })}
+        onAddDetails={(details) => updateRecord({ ...detailRecord, ...details })}
       />
     );
   }

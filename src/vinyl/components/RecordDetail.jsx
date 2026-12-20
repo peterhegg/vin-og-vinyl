@@ -16,17 +16,33 @@ import {
   musicYear,
   recordLabel,
 } from "../recordSchema.js";
+import { useDiscogs, releaseDetails } from "../useDiscogs.js";
+import { searchErrorText } from "../../shared/searchErrors.js";
+import ReleaseDetails from "./ReleaseDetails.jsx";
 
 /**
  * Full-page single-record view. `cover` is the full-resolution image (ADR-4),
  * fetched by the screen. Rating, note and status are edited in sheets.
  */
-export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, onBack, onSetStatus }) {
+export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, onBack, onSetStatus, onAddDetails }) {
   const [sheet, setSheet] = useState(null); // "rating" | "notes" | "status" | null
   const headingRef = useFocusOnMount();
   // Writes here can fail (storage full, DB blocked); say so (K-06).
   const { busy, error, run } = useSaveGuard();
   const hero = cover || record.coverThumbBase64;
+  const discogs = useDiscogs();
+  const [fetching, setFetching] = useState(false);
+  // Records stored before track lists were kept, or added by search result only.
+  const canFetch = Boolean(record.discogsId) && !record.tracks?.length;
+
+  const fetchDetails = async () => {
+    setFetching(true);
+    const release = await discogs.getRelease(record.discogsId);
+    if (release) {
+      await run(() => onAddDetails(releaseDetails(release)), "Klarte ikke å lagre detaljene. Prøv igjen.");
+    }
+    setFetching(false);
+  };
   const release = [musicYear(record), record.label, record.catalogNumber, record.country]
     .filter(Boolean)
     .join(" · ");
@@ -92,10 +108,30 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, 
           </section>
         )}
 
+        {(record.tracks?.length > 0 || record.credits?.length > 0 || record.companies?.length > 0) && (
+          <section className="sec" aria-label="Spor og pressing">
+            <ReleaseDetails data={record} />
+          </section>
+        )}
+
+        {canFetch && (
+          <section className="sec stack-xs">
+            <button type="button" className="btn btn-secondary btn-block" onClick={fetchDetails} disabled={fetching}>
+              {fetching ? "Henter…" : "Hent sporliste og detaljer fra Discogs"}
+            </button>
+            {(discogs.error || error) && (
+              <p className="error-text" role="alert">
+                {discogs.error ? searchErrorText(discogs.error, "Discogs") : error}
+              </p>
+            )}
+          </section>
+        )}
+
         <Facts
           rows={[
             ["Format", (record.formats || []).join(", ")],
             ["Utgivelsesår", record.releaseYear],
+            ["Utgitt", record.releasedDate?.length === 10 ? formatDate(record.releasedDate) : null],
             [
               "Originalår",
               record.originalYear && record.originalYear !== record.releaseYear ? record.originalYear : null,

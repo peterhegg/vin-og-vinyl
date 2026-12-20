@@ -1015,3 +1015,18 @@ button.stat:focus-visible { outline-offset: -2px; }
 .scanner-diag div { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; padding: 2px 0; }
 .scanner-diag dt { color: var(--text); }
 .scanner-diag dd { overflow-wrap: anywhere; }
+
+/* ============================================================
+   Track list and pressing facts (vinyl)
+   ============================================================ */
+.more { border-bottom: 1px solid var(--line); }
+.more summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; }
+.more summary::after { content: "+"; margin-left: auto; padding-left: 12px; color: var(--text-soft); }
+.more[open] summary::after { content: "−"; }
+.more > :last-child { padding-bottom: 12px; }
+.side-head { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; }
+.track { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; }
+.track-title { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.track-heading { padding: 8px 0 2px; }
+.tabular { font-variant-numeric: tabular-nums; }
+.side-head .tabular { text-align: right; }

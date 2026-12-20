@@ -109,6 +109,7 @@ export function recordSearchText(r) {
     r.artist, r.title, r.label, r.catalogNumber, r.pressingNote, r.myNotes, r.country,
     r.releaseYear, r.originalYear, r.storageLocation, r.barcode,
     ...(r.genres || []), ...(r.styles || []), ...(r.formats || []),
+    ...(r.tracks || []).map((t) => t.title), ...(r.credits || []).map((c) => c.name),
   ]
     .map(fold)
     .join(" ");

@@ -73,11 +73,70 @@ export function projectRelease(r) {
     // What tells two pressings of the same record apart, to compare with the disc.
     runouts: runouts(r?.identifiers),
     notes: boundedText(r?.notes, MAX_NOTES),
+    releasedDate: /^\d{4}(-\d{2}){0,2}$/.test(r?.released) ? r.released : "",
+    tracks: tracklist(r?.tracklist),
+    credits: named(r?.extraartists, MAX_CREDITS, (a) => ({
+      name: cleanName(boundedText(a?.anv || a?.name, 200)),
+      role: boundedText(a?.role, 300),
+    })),
+    companies: named(r?.companies, MAX_COMPANIES, (c) => ({
+      name: cleanName(boundedText(c?.name, 200)),
+      role: boundedText(c?.entity_type_name, 100),
+    })),
+    community: community(r?.community),
   };
 }
 
+const MAX_TRACKS = 200;
+const MAX_CREDITS = 150;
+const MAX_COMPANIES = 40;
+
+function named(list, max, shape) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, max).map(shape).filter((row) => row.name);
+}
+
+/** How many Discogs users own and want this pressing, and how they rate it. */
+function community(c) {
+  const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  const rating = Number(c?.rating?.average);
+  return {
+    have: count(c?.have),
+    want: count(c?.want),
+    votes: count(c?.rating?.count),
+    rating: rating > 0 && rating <= 5 ? rating : null,
+  };
+}
+
+/** Flat list of tracks in playing order; headings are rows of their own. */
+function tracklist(list) {
+  const out = [];
+  const add = (t, heading) => {
+    const extra = Array.isArray(t?.extraartists) ? t.extraartists : [];
+    const row = {
+      position: boundedText(t?.position, 20),
+      title: boundedText(t?.title, 300),
+      duration: boundedText(t?.duration, 12),
+      artists: joinArtists(t?.artists).slice(0, 300),
+      credits: extra
+        .map((a) => [a?.role, cleanName(a?.anv || a?.name)].filter(Boolean).join(": "))
+        .join(" · ")
+        .slice(0, 300),
+      heading,
+    };
+    if ((row.title || row.position) && out.length < MAX_TRACKS) out.push(row);
+  };
+  for (const t of Array.isArray(list) ? list : []) {
+    if (t?.type_ === "index" && Array.isArray(t.sub_tracks)) {
+      add({ title: t.title }, true);
+      t.sub_tracks.forEach((sub) => add(sub, false));
+    } else add(t, t?.type_ === "heading");
+  }
+  return out;
+}
+
 const MAX_RUNOUTS = 24;
-const MAX_NOTES = 600;
+const MAX_NOTES = 2000;
 
 const boundedText = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
