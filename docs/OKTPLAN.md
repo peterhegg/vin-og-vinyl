@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 01:14
+**Hjerteslag (hovedøkten):** 2026-12-20 01:32
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -43,17 +43,17 @@ Maks 2 samtidig. Bare **én** økt skriver app-kode om gangen. Alle jobber i sam
 
 | ID | Oppgave | Modell / effort | Skills | Venter på | Leverer | Status |
 |---|---|---|---|---|---|---|
-| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | **kjører** |
-| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | **kjører** |
-| C | Feilsøk søket, fiks og deploy Worker | Opus 5.5 / high | `engineering:debug`, `engineering:deploy-checklist` | A | Fungerende søk | venter |
-| D | Mockups: 3 visuelle identiteter | Fable 5.2 / high | `anthropic-skills:theme-factory`, `design:design-system` | B | `docs/mockups/` + privat side | venter |
+| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | **ferdig** (rapport + K-01, `d04ae7c`) |
+| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | **ferdig** (`f4167f5`) |
+| C | Feilsøk søket, fiks og deploy Worker | Opus 5.5 / high | `engineering:debug`, `engineering:deploy-checklist` | A | Fungerende søk | **kjører** (i A-økten) |
+| D | Mockups: 3 visuelle identiteter | Fable 5.2 / high | `anthropic-skills:theme-factory`, `design:design-system` | B | `docs/mockups/` + privat side | **kjører** (i B-økten) |
 | H | Utredning: foto-registrering og synk (løsning, kostnad, nøkler) | Opus 5.5 / high | `engineering:architecture`, `claude-api` | A | `docs/analysis/H-foto-synk.md` | venter |
 | E | Fikse funksjonsfunn fra A | Opus 5.5 / high | `engineering:code-review` | A, C | Commits på `main` | venter |
 | F | Bygge valgt identitet og ny layout | Fable 5.2 / high | `design:design-handoff`, `design:accessibility-review` | D + ditt valg, E | Commits på `main` | venter |
 | G | Statistikk/oversikt | Opus 5.5 / high | `dataviz` | F | Commits på `main` | venter |
 | I | Bygge foto-registrering og synk | Opus 5.5 / xhigh | `claude-api`, `engineering:testing-strategy` | H + ditt valg, G | Commits på `main` | venter |
 | J | Sluttkontroll: feil, sikkerhet, test | Opus 5.5 / xhigh | `sikkerhetsanalyse`, `bugreview`, `code-review` | alt over | Rapport + fikser | venter |
-| Hoved | Samle `docs/ANALYSE.md` og privat side; styre øktene | denne økten | — | A, B | Helhetlig analyse | pågår |
+| Hoved | Samle `docs/ANALYSE.md` og privat side; styre øktene | denne økten | — | A, B | Helhetlig analyse | analysen samlet; styrer øktene |
 
 Rekkefølge: A + B → C + D → H + E → F → G → I → J.
 
@@ -92,10 +92,14 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - Nye økter kan bare startes rett etter din melding eller når en underøkt melder seg ferdig. Ellers fortsettes eksisterende økter, og nye foreslås som kort.
 - 2026-12-20 01:12 — Vaktene satt opp (timer + to planlagte oppgaver) etter ditt ja.
 - 2026-12-20 01:14 — Nytt designkrav fra deg: proff uttrykk, ingen «KI-layout». Sendt til B (ligger i kø til den er ledig), låst for D, F, G, I og J.
+- 2026-12-20 01:25 — Vaktrunde: A leverte rapporten (18 funn, 0 kritiske, 4 høye) og fikser nå K-01 (varig lagring + sikkerhetskopi-påminnelse) etter din melding der. A teller som kodeskriver til den er ferdig, så C og E venter. B leverte rapporten. Ingen nye økter startet (to kjører).
+- Til briefen for C: Workeren sender Vinmonopolets 401 videre uendret, så feil Vinmonopolet-nøkkel ser ut som feil app-token (skilles på feltet `error`). Se også K-04 og K-09 i A-rapporten.
+- 2026-12-20 01:32 — A og B ferdige. C gis til A-økten og D til B-økten, fordi de sitter på bakgrunnen (samme modell og effort som planlagt). Samlet analyse i `docs/ANALYSE.md` og privat side: https://claude.ai/artifact/7MSHNqsNe1bpARH8eWvZfp
+- Neste når en plass blir ledig: H (utredning foto/synk), så E.
 
 ## Øktlenker
 
 | ID | Sesjon |
 |---|---|
-| A | `local_23116b90-847d-4591-90a7-19de00d879ff` |
-| B | `local_fc78a359-ef01-4adc-aee6-cf6b574e30e6` |
+| A | **ferdig** (rapport + K-01, `d04ae7c`) |
+| B | **ferdig** (`f4167f5`) |

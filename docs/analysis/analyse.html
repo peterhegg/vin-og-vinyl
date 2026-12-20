@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vin og vinyl – analyse</title>
+<meta name="claude:search" content="Samlet analyse av en app for vin- og platesamling: funksjoner, feil, design, farger og brukervennlighet, vurdert mot appens fire mål. En rapport i flate tabeller som kan leses på mobil.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap">
+<style>
+/* layout: single reading column, hairline-separated rows, one accent */
+:root{--bg:#fbfbfa;--text:#17181a;--muted:#5b5f66;--line:#dcdde0;--accent:#7a1f3d;--warn:#8a5300;
+--display:"Source Serif 4",Georgia,serif;--body:"Public Sans",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121314;--text:#eceded;--muted:#a3a7ad;--line:#2e3034;--accent:#e39aa6;--warn:#e0b26a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121314;--text:#eceded;--muted:#a3a7ad;--line:#2e3034;--accent:#e39aa6;--warn:#e0b26a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--body)}
+main{max-width:44rem;margin:0 auto;padding:24px 16px 64px}
+h1{font:600 30px/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
+h2{font:600 21px/1.3 var(--display);margin:40px 0 8px;padding-top:16px;border-top:2px solid var(--text)}
+p{margin:8px 0;max-width:65ch}
+.meta{color:var(--muted);font-size:14px}
+.rows{list-style:none;margin:12px 0;padding:0;border-top:1px solid var(--line)}
+.rows li{display:grid;grid-template-columns:11rem 1fr;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rows b{font-weight:600}
+.rows span{display:block;color:var(--muted);font-size:14px}
+.rows span.weak{color:var(--accent);font-weight:600}
+.rows span.part{color:var(--warn)}
+ul.plain{padding-left:18px}
+ul.plain li{margin:4px 0}
+ol li{margin:6px 0}
+@media (max-width:520px){.rows li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Vin og vinyl – analyse</h1>
+<p class="meta">20. desember 2026</p>
+<p><strong>Stemmer appen med målet? Delvis.</strong> Grunnmuren er god: lokal lagring, offline, sikkerhetskopi og ingen kritiske feil. Men ett av fire mål er nesten ikke dekket, og uttrykket er laget for stemning mer enn tempo.</p>
+
+<h2>De fire målene</h2>
+<ul class="rows">
+<li><div><b>Rask registrering</b><span class="part">Vinyl god, vin svak</span></div><div>Vinsøk gir bare navnet. Begge søk feiler på den publiserte appen.</div></li>
+<li><div><b>Oversikt</b><span class="part">Delvis</span></div><div>Bare totaltall. Statistikk regnes ut, men vises ikke.</div></li>
+<li><div><b>Oppslag i butikk</b><span class="weak">Svak</span></div><div>Skanning og søk sjekker aldri din egen samling.</div></li>
+<li><div><b>Vurdering og notater</b><span class="part">God funksjon, tung vei</span></div><div>Fem trykk og tre rulleetapper for å legge inn en vurdering med notat.</div></li>
+</ul>
+
+<h2>Funksjoner</h2>
+<p><strong>Virker:</strong> to samlinger med ønskeliste, Vinmonopolet- og Discogs-oppslag (nede nå), strekkodeskanner, foto, filtre, sortering, vurdering og notater, tilstandsgradering for plater, sikkerhetskopi, offline og installasjon på mobil.</p>
+<p><strong>Mangler:</strong> «har jeg den?», statistikk, synk mellom enheter og foto-gjenkjenning.</p>
+
+<h2>Feil</h2>
+<p>18 funn: ingen kritiske, 4 høye, 7 middels og 7 lave. De viktigste:</p>
+<ul class="rows">
+<li><div><b>K-01 Datatap</b><span>Høy, fikset</span></div><div>Nettleseren kunne slette samlingen, og appen minnet aldri om sikkerhetskopi.</div></li>
+<li><div><b>K-02, K-03 Butikkoppslag</b><span>Høy</span></div><div>Ingen sjekk mot egen samling, og strekkoden på vin lagres aldri.</div></li>
+<li><div><b>K-04 Vin-strekkode</b><span>Høy, ikke sjekket live</span></div><div>Kallet bruker en parameter som Vinmonopolets grensesnitt ikke har.</div></li>
+<li><div><b>K-05 til K-07 Lagring</b><span>Middels</span></div><div>Dobbeltlagring ved dobbelttrykk, ingen beskjed ved feil, og databasefeil vises som tom samling.</div></li>
+<li><div><b>K-08 til K-11 Søk og status</b><span>Middels</span></div><div>Smalt søk i egen samling, CD og kassett blant plater, lik feilmelding for alt, og ingen ønskeliste-status på vin.</div></li>
+</ul>
+
+<h2>Design og farger</h2>
+<ul class="plain">
+<li>Første vin i lista starter 350 px ned på en 800 px skjerm.</li>
+<li>Mørkt på mørkt: flatene skiller seg fra bakgrunnen med bare 1,09–1,25:1.</li>
+<li>Vin og vinyl ser nesten like ut.</li>
+<li>Appen har 16 av 20 trekk som kjennetegner typisk KI-layout, blant annet gradienter, frostet glass, kort på alt og emoji som ikon.</li>
+<li>Sammenlignbare apper er i hovedsak lyse og flate, med én aksentfarge der bildene bærer fargen.</li>
+</ul>
+<p>Teksten har god kontrast. Dette er under kravet:</p>
+<ul class="rows">
+<li><div><b>Plassholder i felt</b></div><div>3,5:1, kravet er 4,5:1</div></li>
+<li><div><b>Fokus på tekstfelt</b></div><div>1,2:1, kravet er 3:1</div></li>
+<li><div><b>Fylt mot tom kork</b></div><div>1,6–1,9:1, og fargen er eneste signal</div></li>
+<li><div><b>Aktiv mot inaktiv fane</b></div><div>1,3:1, og fargen er eneste signal</div></li>
+</ul>
+
+<h2>Brukervennlighet</h2>
+<ul class="plain">
+<li>Registrere vin: 4–5 trykk og rulling forbi hele skjemaet. Målet bør være 3 trykk.</li>
+<li>Vurdere noe som alt er registrert: 5 trykk. Målet bør være 2.</li>
+<li>Søkefeltet ligger øverst og «Lagre» langt nede.</li>
+<li>Trykkflatene er store nok nesten overalt.</li>
+<li>20 forslag til tekstrettinger, mest for å bruke samme ord om samme ting.</li>
+</ul>
+
+<h2>Videre rekkefølge</h2>
+<ol>
+<li>Få søket til å virke (pågår).</li>
+<li>Skisser i tre visuelle retninger (pågår). <strong>Du velger én.</strong></li>
+<li>Rette lagring og søk, og bygge «har jeg den?».</li>
+<li>Bygge den valgte retningen.</li>
+<li>Statistikk, foto-registrering og synk.</li>
+<li>Sluttkontroll.</li>
+</ol>
+
+<h2>Forbehold</h2>
+<ul class="plain">
+<li>Ikke testet på en fysisk Android-telefon.</li>
+<li>Sammenligningsappene er sett som skjermbilder og nettsider, ikke brukt på telefon.</li>
+<li>Vin-strekkode og vinylfilteret er ikke bekreftet mot de ekte tjenestene.</li>
+</ul>
+</main>
+</body>
+</html>
