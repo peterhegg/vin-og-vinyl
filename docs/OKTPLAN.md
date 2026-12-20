@@ -66,12 +66,12 @@ Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
 
 | ID | Oppgave | Økt | Venter på | Status |
 |---|---|---|---|---|
-| M | Vinyl uten strekkode | `local_644ac675-38c7-41c4-937c-6caf7d493c8e` | — | pågår |
-| P | Platekompaniet og Big Dipper (undersøkelse) | `local_ca5ddf45-c021-4e9c-8d08-e83777497f56` | — | pågår |
+| M | Vinyl uten strekkode | `local_644ac675-38c7-41c4-937c-6caf7d493c8e` | — | **ferdig**; virker på telefonen din |
+| P | Platekompaniet og Big Dipper (undersøkelse) | `local_ca5ddf45-c021-4e9c-8d08-e83777497f56` | — | **ferdig** (`f13debb`): søkelenker først |
 | N | Egne bilder på vin og plate | `local_58b7d288-d07d-4b29-8ee8-7bee3900fa67` | — | pågår |
 | Q | Design av «Planlegg kvelden» | `local_92c0901f-2234-4792-9802-9fd53e787148` | P (butikklenker) | pågår |
 | O | Tre vinlister | `local_2481cb07-a0d0-4622-8cd5-3c690fb49edc` | N | venter |
-| R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | O, Q | venter |
+| R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | O, Q, din godkjenning av skissene | venter |
 | S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | venter |
 
 ## Styring
@@ -167,3 +167,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 — Telefontest: skanneren leser. K: skannet kode huskes gjennom navnesøk (`972d93c`, publisert). L: fant ingen tillatt kilde med strekkoder for vin; venter på deg.
 - 2026-12-20 — L: du valgte å bygge oppslaget. Publisert (`ef4cf66`, Worker `674bbbbc`). Av-bryter: `BARCODE_LOOKUP` i `wrangler.toml`.
 - 2026-12-20 — Runde 2 bestilt og planlagt. N, P, Q startet; O, R, S venter på «Kjør».
+- 2026-12-20 — M og P ferdige. Du vil se skissene før R bygger.
