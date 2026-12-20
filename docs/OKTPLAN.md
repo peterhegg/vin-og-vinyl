@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 02:59
+**Hjerteslag (hovedøkten):** 2026-12-20 05:44
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -50,7 +50,7 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | Q1 | Sikkerhet og bug, runde 1 | `local_381fc2dd-df65-4258-96c9-1bab16c28616` | Opus / xhigh | fiks: K ferdig | **ferdig** (`1df98ed`, `d667565`); røyktestet live av hovedøkten |
 | H | Utredning foto/synk | `local_b67ad815-0aad-4d74-a61f-d3533ecd63b2` | Opus / high | — | **ferdig** (`e7b322d`) |
 | F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **ferdig** og publisert (`30a570e`); kontrollert live av hovedøkten |
-| G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | **starter etter kvotenullstilling 05:40**: send «Kjør» |
+| G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | **kjører** fra 2026-12-20 05:44 |
 | Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | venter på «Kjør» |
 | I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | venter på «Kjør» |
 | J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | venter på «Kjør» |
@@ -141,3 +141,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 02:14 — K ferdig. Worker deployet av hovedøkten (rollback: `npx wrangler rollback`), testet: vinsøk og sperre virker. Q1 del 2b startet.
 - 2026-12-20 02:24 — Q1 ferdig. Hovedøkten røyktestet live (lagring, ulagret-vakt, advarsel): ok. F startet. Lagt til forhåndsvisning `vin-og-vinyl` (port 5177) i `Apper/.claude/launch.json`.
 - 2026-12-20 02:59 — F ferdig. Kontrollert live: nytt design, skanner-skjerm og lagring virker. Femtimerskvoten er 94 %, så G venter til 05:40. (Service worker lar seg ikke registrere i hovedøktens nettleserrute, heller ikke for andre apper: miljøet, ikke appen.)
+- 2026-12-20 05:44 — Kvoten nullstilt (0 %, uke 63 %). G startet.
