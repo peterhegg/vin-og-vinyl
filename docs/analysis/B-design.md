@@ -1,7 +1,12 @@
 # B – Design, farger og brukervennlighet
 
 Analyse av «Vin og vinyl» slik appen er live (https://peterhegg.github.io/vin-og-vinyl/), 20.12.2026.
-Ingen app-kode er endret. Rapporten slutter med et designbrief som mockup-økten kan bruke direkte.
+Ingen app-kode er endret.
+
+- Kap. 1–9: analyse av dagens app.
+- Kap. 10: hva proffe, tilsvarende apper gjør (med kilder).
+- Kap. 11: «KI-typiske» trekk som er forbudt i mockups og kode.
+- Kap. 12: designbrief med farger, fonter, typeskala og skjermstruktur for tre retninger. Mockup-økten kan bruke det direkte.
 
 **Metode**
 
@@ -9,6 +14,7 @@ Ingen app-kode er endret. Rapporten slutter med et designbrief som mockup-økten
 - Testdata (5 viner, 4 plater, id-prefiks `B-`) lagt rett i IndexedDB og slettet etterpå.
 - Mål (posisjon, størrelse) er lest med `getBoundingClientRect()`. Kontraster er regnet med WCAG 2.1-formelen fra token-verdiene i `src/styles/index.css`; gjennomsiktige farger er lagt over bakgrunnen de står på før utregning.
 - Brukt: `design:design-critique`, `design:accessibility-review` (WCAG 2.1 AA), `design:ux-copy`.
+- Referanseappene er sett i Google Play og målt på egne nettsider samme dag. Kilder og forbehold står i kap. 10.1.
 
 **Ikke dekket:** ekte Android-enhet, TalkBack, sollys/gjenskinn, 200 % zoom. Offline-banneret, skannerlaget og krasjskjermen (`ErrorBoundary`) er vurdert fra koden, ikke sett på skjerm. Søk mot Vinmonopolet/Discogs feiler live, så resultatlistene er vurdert fra koden.
 
@@ -23,6 +29,8 @@ Appen er ryddig bygget og har én tydelig stemning, men stemningen jobber mot de
 3. **Uttrykket er mørkt-på-mørkt.** Tekst har god kontrast (5–16:1), men flater skiller seg fra bakgrunnen med bare 1,09–1,25:1, og vin og vinyl skiller seg fra hverandre med 1,16:1 (aksent) og 1,01:1 (flate). Man ser ikke hvilken samling man står i uten å lese.
 4. **Vurderingen leses kun på farge.** Fylt og tom kork har samme form og 1,6–1,9:1 i forskjell. Tallet vises ikke.
 5. **Ønskeliste-status mangler på vin** – både på kortet og i detaljvisningen.
+
+6. **Appen har 16 av 20 trekk som kjennetegner «KI-layout»** (kap. 11): gradienter, frostet glass, kort på alt, emoji som ikon, kursiv stemningsskrift, gull på alt. Ingen av de fem referanseappene har dem. De er lyse, flate, har én aksent og lar bildene bære fargen (kap. 10.3).
 
 Det som fungerer og bør beholdes: token-strukturen med samlingsbytte, 48 px trykkflater nesten overalt, egne strekikoner, gode feiltekster, sletting med tydelige knappetekster, `aria`-navn på alle kontroller.
 
@@ -393,7 +401,7 @@ Det som er verdt å ta med videre: ideen om **to materialer i én app**, egne vu
 
 ## 9. Rangerte tiltak
 
-Rangert etter virkning på de fire målene, deretter innsats. De fleste hører hjemme i ny design; de merket ⚡ kan gjøres uavhengig.
+Rangert etter virkning på de fire målene, deretter innsats. De fleste hører hjemme i ny design; de merket ⚡ kan gjøres uavhengig. Hvordan de løses i ny design står i kap. 12.6.
 
 | # | Tiltak | Mål | Virkning |
 |---|---|---|---|
@@ -421,13 +429,129 @@ Rangert etter virkning på de fire målene, deretter innsats. De fleste hører h
 
 ---
 
-## 10. Designbrief for mockup-økten
+## 10. Referanseanalyse – hva proffe apper faktisk gjør
 
-### 10.1 Oppdrag
+Krav fra brukeren (20.12.2026): appen skal ikke ha «typisk KI-layout», den skal se proff ut, og farger, font og struktur skal følge det proffe, tilsvarende apper bruker.
 
-Tre HTML-mockups av samme app i tre retninger – **mørk, lys, fargerik** – slik at brukeren kan velge. Samme innhold og samme skjermer i alle tre, så bare uttrykket skiller dem.
+### 10.1 Kilder og metode
 
-### 10.2 Bruker og situasjon
+Alt under er sett eller målt 20.12.2026, ikke hentet fra hukommelsen.
+
+| Kilde | Hva jeg så på | Adresse |
+|---|---|---|
+| Vivino | Skjermbildene i Google Play. Fonter og farger målt på nettsiden | `play.google.com/store/apps/details?id=vivino.web.app` · `vivino.com` |
+| CellarTracker (ny app) | Skjermbildene i Google Play. Målt på nettsiden | `…?id=com.cellartracker.appV2` · `cellartracker.com` |
+| InVintory | Skjermbildene i Google Play. Målt på nettsiden | `…?id=com.invintory.app` · `invintory.com` |
+| Discogs | Skjermbildene i Google Play. Målt på nettsiden og en utgivelsesside | `…?id=com.discogs.app` · `discogs.com` |
+| CLZ Music | De første skjermbildene i Google Play | `…?id=com.collectorz.javamobile.android.music` |
+| Material 3 | Typeskala-tabellen og spesifikasjon for navigasjonslinje | `m3.material.io/styles/typography/type-scale-tokens` · `m3.material.io/components/navigation-bar/specs` |
+| Google Fonts | Lisens og hvilke familier som finnes | `fonts.google.com/faq` · `fonts.google.com/metadata/fonts` |
+
+**Forbehold**
+
+- Skjermbildene i Play er utvalgt av utgiveren. Jeg har ikke brukt appene.
+- Fonter og hex-verdier merket «målt» er lest med `getComputedStyle` på **nettsidene**. Appene kan avvike. Farger merket «ca.» er lest av skjermbilder med øyet.
+- Discogs' utgivelsesside var dekket av samtykkedialog; bare overskrift og tabelltekst er målt.
+
+### 10.2 App for app
+
+| | Navigasjon | Liste | Detalj og vurdering | Registrering |
+|---|---|---|---|---|
+| **Vivino** | Søkefelt som pille øverst, tilbakepil, ikon øverst til høyre. Bunnlinje vises ikke i skjermbildene | Rader med kvadratisk bilde + navn. Vannrette karuseller med bildekort | Vurdering som **stort tall** («4.5») med stjerner og antall under. Vurdering settes på samme skjerm som notatet: tall, «Hvad synes du?», tekstfelt | Kamera i fullskjerm, hjørnemerker, rund utløser, bytte mellom to moduser nederst («Vinetiketten / Vinkort») |
+| **CellarTracker** | Bunnlinje med 5 mål: Home, Collection, Search, Activity, Profile. Strekikoner med tekst, aktiv i aksentfarge. Søk og kamera som ikoner øverst til høyre i listen | Tittel «In Cellar» → to små knapper «Filter» og «Sort» + visningsbryter → én oppsummeringslinje («836 Bottles of 196 Wines · $248.4k Value») → rader. Rad: bilde til venstre, **årgang først i navnet**, druetype med farget prikk, «Land > Region», poeng som tall i liten ramme, grå fotlinje med antall, plassering, verdi og pris, meny med tre prikker | Skjema delt i seksjoner med overskrift. Liten etikett over hvert felt. **«Save» i full bredde, fast nederst** | Hjem-skjermen har hurtigknapper i rutenett: Add Bottles, Consume, Search Label, Scan Barcode. Kamera i fullskjerm med hjørnemerker |
+| **InVintory** | Bunnlinje med 5 mål og **hevet kameraknapp i midten** | Hjem: stort tall («Bottles 2,997»), tre piller (Add i aksent, Remove og More i grått), hurtigfiltre som merker, bildekort for hver kjeller | Flaskebilde på nøytral flate, lite merke («Blend»), navn over to linjer med årgang først, produsent/region/land under hverandre, pris til høyre, stripe med tre nøkkeltall (drikkevindu, snittpoeng, anmeldelser). **Fast linje nederst** med «+ Add» og «…». Vurdering: tekstfelt + én rad med tre valg, «Post» øverst til høyre | Kamera i fullskjerm, rund utløser |
+| **Discogs** | Stor, venstrestilt skjermtittel («Collection»), ikoner øverst til høyre. Bunnlinje med bl.a. Wantlist og Profile | **Søkefelt som pille med rund strekkodeknapp ved siden av** → piller «Filters» og «Date Added ↓» + mappeikon → verdikort → «64 items» → bokstavskiller (A, B, C) → rader. Rad: kvadratisk omslag til venstre, **tittel først**, artist under i grått, «2013 • UK & Europe», «Vinyl • LP, Album», meny med tre prikker. Flat, tynn ramme, ingen skygge | Trykk på omslag viser det stort i et ark med «View my notes» | Strekkodeknapp ved søkefeltet |
+| **CLZ Music** | Farget topplinje med tittel og ikoner (klassisk Material) | **Rutenett med 3 omslag i bredden**, tittel og artist under. Brytere for rutenett/liste og A–Å | Redigering i faner (Main, Details, Personal, Covers …). Felt med ramme og etikett. «DONE» øverst til høyre. Vurdering som 10 stjerner på én rad | «Add by: Barcode / Artist·Title / Cat. No.» som segment. Kamera i øvre halvdel, **trefflisten vokser under** mens man skanner |
+
+| | Farger | Typografi |
+|---|---|---|
+| **Vivino** | Hvite flater. Tekst `#1E1E1E`, grå `#696969` (målt). Knapper svarte piller (målt, radius 80 px). Vinrødt bare på stjerner, merker og logo | Én familie, Graphik (målt, kommersiell). Overskrift vekt 500 |
+| **CellarTracker** | Bakgrunn `#FAF9F6`, tekst `#1B1917`, én aksent `#950E30` (målt). I appen: hvite flater, burgunder bare på primærknapp, aktiv fane og typeprikk | Google Sans Flex til brukerflate, **Lora til titler og vinnavn**, rettstilt (målt, begge fri lisens) |
+| **InVintory** | Bakgrunn `#F6F2EE`, tekst `#0D0D0D`, grå `#666666`, én aksent gull `#D6AF66` (målt). Mørke skjermer brukes bare til kjellervisning | Lexend Deca og Roboto til brukerflate (fri lisens), Canela til store titler (kommersiell) – målt |
+| **Discogs** | Hvitt og lysegrått, svart tekst `#000000`, grå `#6C6B68` (målt). Svarte knapper. Gult bare på prislapp. **Omslagene er fargen** | Én familie, Helvetica Neue (målt, system/kommersiell). Overskrift 20 px / 700, tabelltekst 14,4 px |
+| **CLZ Music** | Blå topplinje (ca. `#2C6E9B`), hvite flater, grå bakgrunn | Ser ut som Roboto (ikke målt) |
+
+**Material 3** (lest fra tabellen):
+
+| Stil | Størrelse / linjehøyde | Vekt | | Stil | Størrelse / linjehøyde | Vekt |
+|---|---|---|---|---|---|---|
+| Headline Large | 32 / 40 | 400 | | Body Large | 16 / 24 | 400 |
+| Headline Medium | 28 / 36 | 400 | | Body Medium | 14 / 20 | 400 |
+| Headline Small | 24 / 32 | 400 | | Body Small | 12 / 16 | 400 |
+| Title Large | 22 / 28 | 400 | | Label Large | 14 / 20 | 500 |
+| Title Medium | 16 / 24 | 500 | | Label Medium | 12 / 16 | 500 |
+| Title Small | 14 / 20 | 500 | | Label Small | 11 / 16 | 500 |
+
+- Skalaen er Major Second (1,125) med 14 som grunnstørrelse. Roboto er standard.
+- Én «merkevareskrift» til Display/Headline og én «vanlig» til Body/Label er det anbefalte mønsteret.
+- På nett: `rem` = sp ÷ 16.
+- Navigasjonslinje: 3–5 mål, ikon + tekst, **aktiv-indikator bak ikonet** (ikke bare fargeskifte).
+- M3 fraråder å endre størrelsene; vekt, linjehøyde og sperring kan justeres.
+
+### 10.3 Det de har felles
+
+1. **Lys, nøytral bunn.** Hvitt eller varmt off-white. Nesten svart tekst, én gråtone til metatekst.
+2. **Én aksentfarge, brukt på 3–4 ting:** primærknapp, aktiv fane, et lite statusmerke. Vivino og Discogs bruker svart som knappefarge og sparer merkefargen.
+3. **Ingen gradienter, glass eller glød i brukerflaten.** Farge og liv kommer fra flaske- og omslagsbildene.
+4. **Én nøytral grotesk til alt som skal leses.** Vinappene legger til en rettstilt serif på titler og navn (Lora, Canela). Ingen bruker kursiv på innhold.
+5. **Flate rader med hårstrek** i lister. Bilde til venstre, tre tekstlinjer, tall til vurdering, meny med tre prikker.
+6. **Tett listehode:** tittel, ett søk, én rad med Filter og Sorter, én oppsummeringslinje. Filtre åpnes, de står ikke framme.
+7. **Skann er hovedveien inn.** Egen knapp i bunnlinjen (InVintory), ved søkefeltet (Discogs) eller øverst til høyre (CellarTracker). Kamera i fullskjerm.
+8. **Hovedhandlingen er festet nederst** («Save», «+ Add»), eller øverst til høyre («DONE», «Post»). Aldri nederst i et langt skjema.
+9. **Vurdering er et tall først,** symboler etterpå.
+10. **Oppsummering i tall** øverst i samlingen (antall, verdi).
+
+Mot dette: dagens app er mørk, har gradient på knapper, kort og bakgrunn, bruker kursiv serif på navn, viser fire filterkontroller fast, har «Lagre» nederst i skjemaet og vurdering uten tall.
+
+### 10.4 Vi låner mønstre, ikke merkevare
+
+- **Lånes:** strukturen i punkt 1–10, radoppbygging, plassering av skann og lagre, typeskalaen til Material 3.
+- **Lånes ikke:** logoer, appnavn, ikoner, illustrasjoner, bilder, slagord, egne begreper («Wantlist», «Vincent», «Insights») eller eksakte merkefarger. Hex-verdiene i kap. 12 er egne. Ingen av dem er `#950E30`, `#D6AF66` eller de målte bakgrunnene.
+- **Fonter:** bare familier fra Google Fonts. Ifølge `fonts.google.com/faq` er alle åpen kildekode, kan brukes kommersielt, og nye legges bare til under SIL Open Font License. Google Sans og Google Sans Flex kom under samme lisens i november 2025. **Graphik, Canela og Helvetica Neue brukes ikke** (kommersielle).
+- Skriftfilene bør ligge i appen (lisensen tillater det), ikke hentes fra Google ved oppstart. Da virker de uten nett.
+
+---
+
+## 11. «KI-typiske» trekk – forbudt i mockups og kode
+
+Felles for trekkene: de er pynt som ikke bærer informasjon, og ingen av referanseappene har dem.
+
+| # | Trekk | Hvorfor det avslører | Har dagens app det? | Gjør i stedet |
+|---|---|---|---|---|
+| 1 | **Gradient** på knapper, kort eller bakgrunn | Ingen av referansene har gradient i brukerflaten | **Ja.** `--accent-gradient` på primærknapp og aktivt segment, gradient på hvert listekort, to radiale «stearinlys» på bakgrunnen (8 forekomster i CSS) | Flate farger |
+| 2 | **Frostet glass** (`backdrop-filter`) | Pynt uten funksjon | **Ja.** Bunnlinjen har `blur(14px)` | Dekkende flate + hårstrek |
+| 3 | **Alt i avrundede kort** med ramme + skygge + gradient samtidig. Kort inni kort | Referansene bruker flate rader | **Ja.** Listekort, detaljtabell og notatblokk. Radius 14 px, 3 skygger | Rader med hårstrek. Skygge bare på ark og menyer |
+| 4 | **Emoji som ikon** | Tegnes ulikt på hver enhet | **Ja.** 📷 og 🖼️ fire steder | Én strekikon-familie |
+| 5 | **Teksttegn som ikon:** ★ ☆ ← → ▲ ▼ ↑ ↓ + | Feil vekt og høyde mot ekte ikoner | **Ja.** 15 forekomster | Ikoner fra samme familie |
+| 6 | **Stemningsskrift på innhold:** kursiv displayserif på navn, eller en «standardfont» valgt uten grunn | Referansene bruker nøytral grotesk, serif bare rettstilt | **Ja.** Cormorant Garamond kursiv på alle navn | Kap. 12.5 |
+| 7 | **VERSALER med sperring** på småetiketter og merker (11–12 px) | Vanlig i genererte dashbord. CellarTracker bruker liten etikett i vanlig skrift | **Ja.** Alle feltetiketter og `.tag` | Vanlig skrift, 12 px, vekt 500 |
+| 8 | **Aksentfargen på alt** | Proffe bruker den på 3–4 elementer | **Ja.** Gull på fane, lenker, knapper, vurdering, stjerne, ikoner, tall, fokus | Aksent bare på primærhandling, aktiv fane, status |
+| 9 | **Mørkt tema som eneste valg**, med flater som nesten ikke skiller seg (under 1,3:1) | Alle fem referansene er lyse i hovedflaten | **Ja.** 1,09–1,25:1 | Lys som standard, eller mørk med reelle trinn |
+| 10 | **Neon på svart** (rosa + turkis, lilla + blått), glød | Det vanligste genererte «mørke» uttrykket | Nei | Dempede toner, én aksent |
+| 11 | **Sentrert alt:** ikon over tekst over knapp, sentrerte tellelinjer | Proffe venstrestiller og bruker plassen | **Delvis.** Tom tilstand og tellelinje | Venstrestilt. Tom tilstand med handling |
+| 12 | **Trykk-animasjon på alt** (`scale(0.97)`), egne easing-kurver | Material bruker fargelag ved trykk (10 %) | **Ja.** Knapper, kort og treff krymper | Fargelag ved trykk. Bevegelse bare ved skjermbytte og ark |
+| 13 | **Skjema som likt rutenett** uten gruppering, alle felt like viktige | CellarTracker og CLZ deler i seksjoner og faner | **Ja.** Vin-skjemaet: 20 felt i 2–3 kolonner | Seksjoner med overskrift. Sjeldne felt bak «Flere detaljer» |
+| 14 | **Lange forklaringer i brukerflaten,** tankestrek (—) i knapper og feilmeldinger | Proffe har korte etiketter | **Ja.** Søkehintet er 31 ord. Tankestrek i minst 8 tekster | Én setning. Punktum, ikke tankestrek |
+| 15 | **En handling som fane,** og en fane med nesten ingenting | Referansene har mål i bunnlinjen og én hevet handling | **Ja.** «Legg til» er fane. «Innstillinger» har to knapper | Kap. 12.6 |
+| 16 | **Nettleserens standardkontroller** midt i et eget tema (blå ×, hvit feilboble, standard nedtrekk) | Viser at ingen har sett på helheten | **Ja.** Alle tre | Egne, eller bevisst plattformstil overalt |
+| 17 | **Skjeve størrelser og stil i koden:** 17,5 px, 13,5 px, `style={{…}}` spredt rundt | Ingen skala bak | **Ja.** `--fs-wine: 17.5px`, `--fs-small: 13.5px`, 73 `style={{` i komponentene | Bare størrelsene i kap. 12.5. All stil via klasser og tokens |
+| 18 | **Tema-metafor i navn og tekst** («Kjelleren er tom», «Mine korkpoeng») | Proffe bruker vanlige ord: Collection, In Cellar, Rating | **Ja.** | «Vin», «Samling», «Vurdering» |
+| 19 | **Pille-merker overalt,** tall i store «statistikk-kort» med ikon | Dashbord-mal | Nei (ett merke) | Maks ett merke per rad |
+| 20 | **Stjerneglitter / «✨»** og annen KI-symbolikk | – | Nei | – |
+
+**Dagens app har 16 av 20, og ett til delvis.** Det er derfor den kjennes hjemmesnekret selv om hver enkelt del er ryddig laget.
+
+Regel for mockup-økten: hvert visuelt valg skal kunne pekes tilbake til en rad i kap. 10.2 eller en regel i kap. 12. Kan det ikke det, skal det ut.
+
+---
+
+## 12. Designbrief for mockup-økten
+
+### 12.1 Oppdrag
+
+Tre HTML-mockups av samme app – **lys, mørk, fargerik** – slik at brukeren kan velge. Samme innhold i alle tre. Uttrykk og struktur skal være begrunnet i kap. 10, og ingenting fra kap. 11 skal forekomme.
+
+### 12.2 Bruker og situasjon
 
 Én person, egen samling, Android-telefon, appen installert som PWA. Fire situasjoner:
 
@@ -436,12 +560,12 @@ Tre HTML-mockups av samme app i tre retninger – **mørk, lys, fargerik** – s
 3. **I butikken:** én hånd, sterkt lys, dårlig dekning. «Har jeg denne? Likte jeg den?»
 4. **Etter et glass / en avspilling:** sette vurdering og skrive to linjer.
 
-### 10.3 Krav som gjelder alle tre retninger
+### 12.3 Krav som gjelder alle tre retninger
 
 **Skjerm og plattform**
 
 - Tegn for **360 × 800**. Skal tåle 412 × 915.
-- Android-vaner: bunn-nav, bunnark for valg, systemets tilbakeknapp. Ingen iOS-mønstre.
+- Android-vaner: bunnlinje, bunnark for valg, systemets tilbakeknapp.
 - All tekst på norsk. Bruk forslagene i kap. 7.
 
 **Tempo (målbare)**
@@ -450,7 +574,7 @@ Tre HTML-mockups av samme app i tre retninger – **mørk, lys, fargerik** – s
 |---|---|---|
 | Første listeelement starter | 350 px (44 %) | ≤ 200 px (25 %) |
 | Synlige elementer, vin-liste | 4 | ≥ 5 |
-| Synlige elementer, vinyl | 3 | ≥ 5 rader eller ≥ 6 omslag |
+| Synlige elementer, vinyl | 3 | ≥ 6 rader eller ≥ 9 omslag |
 | Registrere med treff/skann | 4–6 trykk + 780 px rull | ≤ 3 trykk, 0 rull |
 | Sette vurdering på eksisterende | 5 trykk | ≤ 2 |
 | Slå opp i butikk | 2–3 trykk, søk øverst | 1 trykk, innen tommelrekkevidde |
@@ -458,119 +582,202 @@ Tre HTML-mockups av samme app i tre retninger – **mørk, lys, fargerik** – s
 
 **Lesbarhet**
 
-- Tekst ≥ 4,5:1, brødtekst helst ≥ 7:1. Grafikk, kanter og tilstander ≥ 3:1.
-- Flater skal skille seg fra bakgrunnen med synlig trinn eller kant (≥ 1,3:1 flate, eller kant ≥ 3:1).
-- **Ingen tilstand på farge alene:** aktiv fane, valgt merke, fylt vurdering, status.
-- Navn på vin/plate: rettstilt, god x-høyde, ≥ 16 px, opptil to linjer. Ingen kursiv på navn. Dekorativ skrift bare på skjermtitler.
-- Minste tekst 12 px (kun merker). Metatekst ≥ 14 px.
-- Kandidat for brukerflateskrift: **Atkinson Hyperlegible Next** (tegnet for å skille like bokstaver), ev. Inter. Hentes fra Google Fonts, som CSP-en alt tillater.
+- Tekst ≥ 4,5:1, brødtekst helst ≥ 7:1. Kanter på kontroller og tilstander ≥ 3:1.
+- Ingen tilstand på farge alene: aktiv fane, valgt merke, vurdering, status.
+- Navn: rettstilt, ≥ 16 px, opptil to linjer. Ingen kursiv på innhold.
+- Minste tekst 12 px.
 
 **Trykk**
 
 - Trykkflater ≥ 48 × 48 px, ≥ 8 px mellom.
-- Primærhandling i nederste 40 % av skjermen.
-- Farlige handlinger (slett) aldri inntil primærknappen.
+- Primærhandling festet nederst.
+- Slett ligger i meny, aldri inntil primærknappen.
 
 **Vin mot vinyl**
 
-- Skal skilles på under ett sekund uten å lese: **tydelig ulik fargetone** (ikke 12° som i dag) **og** et formsignal (stående etikett mot kvadratisk omslag, glass mot plate).
-- Én felles struktur. Bare aksent, ikon og bildeformat byttes.
+- Skilles på under ett sekund uten å lese: egen plass i bunnlinjen, tydelig ulik fargetone på aksenten, og ulik bildeform (stående etikett mot kvadratisk omslag).
+- Én felles struktur.
 
-**Innhold som alltid skal vises**
+**Teknisk ramme**
 
-- Liste: navn, årgang (vin) / artist + tittel (plate), vurdering som **tall + symbol**, status (ønskeliste), «vil ha igjen», bilde.
-- Detalj: bilde stort, vurdering og notat redigerbare på stedet, statusbryter, fakta under.
-
-**Teknisk ramme (så valgt retning kan bygges uten omskriving)**
-
-- Behold token-modellen: `--bg`, `--surface`, `--surface-2`, `--accent`, `--accent-soft`, `--accent-tint`, `--on-accent`, `--text`, `--text-soft`, `--danger`, `--success`, `--line`, `--field-border`, med bytte på `[data-collection="vinyl"]`.
-- Ikoner: én strekfamilie (`Glyph.jsx`). Ingen emoji.
-- Bevegelse ≤ 200 ms. Respekter `prefers-reduced-motion`.
+- Behold token-modellen (`--bg`, `--surface`, `--surface-2`, `--accent`, `--accent-tint`, `--on-accent`, `--text`, `--text-soft`, `--danger`, `--success`, `--line`, `--field-border`) med bytte på `[data-collection="vinyl"]`.
+- Størrelser i `rem`. Bare størrelsene i 12.5.
 - `theme-color` = bakgrunnsfargen.
+- Respekter `prefers-reduced-motion`.
 
-### 10.4 Skjermer hver mockup skal vise
+### 12.4 Skjermer hver mockup skal vise
 
 1. **Liste – vin:** 6+ elementer. Ett med langt navn (to linjer), ett uten bilde, ett på ønskeliste, ett «vil ha igjen», ett uten vurdering.
 2. **Liste – vinyl:** samme variasjon.
 3. **Filter-ark** åpent, med ett aktivt filter synlig i listen.
-4. **Detalj** (vin eller plate) med vurdering og notat redigerbart.
-5. **Legg til:** skann, søk, manuelt.
+4. **Detalj** med vurdering og notat som kan endres på stedet.
+5. **Legg til:** kamera med modusbytte, og treffliste.
 6. **Hurtigskjema** med fast «Lagre».
-7. **Innstillinger / Mer.**
-8. **Tom tilstand** med knapp.
-9. **Feil:** søk feilet (med «Prøv igjen» og «Legg til manuelt»), offline-banner.
-10. **Slettebekreftelse.**
+7. **Søk** på tvers av begge samlinger.
+8. **Mer** (sikkerhetskopi m.m.).
+9. **Tom tilstand** med knapp.
+10. **Feil:** søk feilet (med «Prøv igjen» og «Legg til manuelt»), og uten nett.
+11. **Slettebekreftelse.**
 
 Testinnhold: Barolo Bussia 2018 (Prunotto, 8/10, 2 flasker, vil ha igjen) · Riesling Kabinett Wehlener Sonnenuhr Grosse Lage 2021 (9/10) · Chablis Premier Cru Vaillons 2022 (ønskeliste) · Cava Brut Reserva (6/10) · Husets røde (ingen data) · Miles Davis – Kind of Blue (10/10, NM) · Radka Toneff & Steve Dobrogosz – Fairytales (8/10, VG+) · Talk Talk – Spirit of Eden (ønskeliste) · Motorpsycho – Timothy's Monster (3xLP, VG).
 
-### 10.5 Tre retninger
+### 12.5 Felles typeskala og form
 
-Alle kontraster under er regnet ut. Fargene er startpunkt, ikke fasit.
+Åtte stiler, alle fra Material 3-tabellen (kap. 10.2). Størrelsene endres ikke. Vekten er hevet på titler, slik referansene gjør (Vivino 500, CellarTracker 600–700, Discogs 700).
+
+| Rolle | M3-stil | px / linje | rem | Vekt |
+|---|---|---|---|---|
+| Stort tall (vurdering i detalj, antall) | Headline Large | 32 / 40 | 2 | 600 |
+| Skjermtittel («Vin», «Vinyl», «Mer») | Headline Small | 24 / 32 | 1,5 | 600 |
+| Navn i detalj | Title Large | 22 / 28 | 1,375 | 600 |
+| Navn i liste, seksjonstittel | Title Medium | 16 / 24 | 1 | 600 |
+| Brødtekst, notat, feltinnhold | Body Large | 16 / 24 | 1 | 400 |
+| Metatekst | Body Medium | 14 / 20 | 0,875 | 400 |
+| Knapp, filtermerke | Label Large | 14 / 20 | 0,875 | 600 |
+| Feltetikett, statusmerke, bunnlinje, fotlinje i rad | Label Medium | 12 / 16 | 0,75 | 500 |
+
+Label Small (11 px) brukes ikke. Ingen versaler med sperring.
+
+**Form**
+
+- Rader i lister: flate, hårstrek mellom. Ingen skygge.
+- Skygge bare på bunnark, menyer og hevet knapp i bunnlinjen.
+- Ingen gradient, ingen uskarphet.
+- Trykk vises med fargelag (10 %), ikke krymping.
+- Fokus: 2 px ring i tekstfarge eller aksent, på alle kontroller.
+
+### 12.6 Felles skjermstruktur
+
+**Bunnlinje – 5 plasser** (CellarTracker og InVintory har 5; InVintory har hevet kamera i midten; M3 tillater 3–5):
+
+`Vin` · `Vinyl` · **`＋`** (hevet, åpner kamera) · `Søk` · `Mer`
+
+- Vin og Vinyl blir egne mål. Segmentet øverst (52 px) forsvinner, og byttet er ett trykk innen tommelrekkevidde.
+- `Søk` går på tvers av begge samlinger og har strekkodeknapp (Discogs). Dette er butikkoppslaget.
+- Aktiv plass: indikator bak ikonet + halvfet tekst (M3).
+- «Legg til» er ikke lenger en fane.
+
+**Liste** (CellarTracker «In Cellar» og Discogs «Collection»):
+
+| Del | Høyde ca. |
+|---|---|
+| Tittelrad: skjermtittel til venstre | 48 |
+| Søk i denne samlingen | 48 (eller ikon i tittelraden, se retning B) |
+| Én rad: `Filter` · `Sorter: Sist lagt til` · hurtigvalg `Ønskeliste` · visningsbryter | 40 |
+| Oppsummering: «42 viner · 96 flasker» | 24 |
+| **Første rad starter** | **ca. 150–190 px** |
+
+**Rad – vin** (CellarTracker): etikett 56 × 72 stående · «2018 Barolo Bussia» (årgang først, to linjer) · ● Rødvin · Prunotto · Italia › Piemonte · vurdering som tall i liten ramme («8») · statusmerke · fotlinje «2 flasker · Hylle 3 · 549 kr». Ca. 96 px → 5–6 rader.
+
+**Rad – vinyl** (Discogs): omslag 64 × 64 · tittel · artist i grått · «1959 · Columbia» · «LP · NM» · vurdering som tall. Ca. 80 px → 6–7 rader. Bokstavskiller ved sortering på artist.
+
+**Rutenett – vinyl** (CLZ): 3 omslag i bredden, tittel og artist under. Ca. 150 px per rad → 9–10 omslag. Velges med visningsbryteren.
+
+**Detalj** (InVintory):
+
+1. Topplinje: tilbake · rediger · meny (⋮) med «Slett».
+2. Bilde: etikett sentrert på nøytral flate (vin), omslag i full bredde (vinyl).
+3. Navn (to linjer, årgang først), produsent og sted under.
+4. Stripe med tre ruter: **Vurdering** (stort tall, trykk for å endre) · **Status** · **Antall** eller **Tilstand**.
+5. Notat, med «Rediger» på stedet.
+6. Fakta som liste: etikett til venstre, verdi til høyre.
+7. Fast linje nederst: «Rediger» + «⋮». For ønskeliste: «Flytt til samlingen» som primærknapp.
+
+**Vurdering** (Vivino): ett ark med stort tall, glidebryter 1–10 med −/+ (48 px), og notatfeltet rett under. «Lagre» fast nederst. Datamodellen (1–10) beholdes.
+
+**Legg til** (Vivino, CLZ, InVintory): `＋` åpner kameraet direkte. Modusbytte nederst: `Strekkode` · `Søk` · `Manuelt` (CLZ: «Add by»). Treff vises i et ark som vokser opp (CLZ). Valgt treff åpner hurtigskjemaet.
+
+**Skjema** (CellarTracker): seksjoner med overskrift («Om vinen», «Min vurdering», «Kjøp og lagring»). Etikett over feltet, vanlig skrift. Maks to kolonner. **«Lagre» i full bredde, fast nederst.**
+
+**Mer:** enkel liste med rader: Sikkerhetskopi · Gjenopprett · Utseende · Om.
+
+### 12.7 Tre retninger
+
+Kontrastene er regnet ut. Hex-verdiene er egne (kap. 10.4).
+
+#### B – Lys: «Etikett» (anbefalt utgangspunkt)
+
+**Referanse:** CellarTracker (struktur, serif + grotesk, burgunder aksent på hvitt), Vivino (hvitt, nesten svart).
+Dette er retningen som ligger nærmest det proffe vinapper faktisk gjør, og den som tåler butikklys best.
+
+| Rolle | Farge | Kontrast |
+|---|---|---|
+| Bakgrunn | `#FAF8F5` | |
+| Flate / flate-2 | `#FFFFFF` / `#F1EEE8` | |
+| Hårstrek | `#E4DFD6` | 1,3 – ren skillelinje |
+| Feltkant | `#8A8178` | 3,6 mot bakgrunn, 3,8 mot hvit |
+| Tekst | `#1C1A18` | 16,4 / 17,4 / 15,0 |
+| Dempet tekst | `#655F58` | 5,9 / 6,3 / 5,4 |
+| Vin-aksent | `#7A1F3D` | 9,5 mot bakgrunn. Hvit tekst på: 10,0 |
+| Vin-tint (statusmerke, valgt) | `#F3E3E8` | tekst 14,0, aksent 8,1 |
+| Vinyl-aksent | `#0F5C63` | 7,3 mot bakgrunn. Hvit tekst på: 7,7 |
+| Vinyl-tint | `#DCEDEE` | tekst 14,4, aksent 6,4 |
+| Feil / suksess | `#B3261E` / `#1E6B3A` | 6,2 / 6,2 |
+
+- **Fonter:** **Lora** 600 (rettstilt) på skjermtittel og navn. **Google Sans Flex** på alt annet. Samme par som målt hos CellarTracker; begge SIL OFL.
+- **Listehode:** kompakt som CellarTracker – søk og skann som ikoner i tittelraden. Første rad ca. 150 px.
+- **Rader:** hvite, hårstrek mellom, fotlinje i dempet tekst. Vurdering som tall i tynn ramme.
+- **Knapper:** primær i samlingens aksent, hvit tekst, radius 8, full bredde nederst. Sekundær med ramme.
+- **Aksenten brukes på:** primærknapp, aktiv plass i bunnlinjen, typeprikk, statusmerke. Ikke på lenker i løpende tekst, ikoner eller tall.
+- **Risiko:** kan bli tørt. Bildene og serif-navnene må bære det. Skarpt om kvelden.
 
 #### A – Mørk: «Hi-fi»
 
-Nøytral, nesten svart bakgrunn i stedet for burgunder-på-burgunder. Rolig som et forsterkerpanel om kvelden. Bildene og to klare aksenter gir fargen.
+**Referanse:** Discogs (én grotesk, svart/hvitt, omslagene er fargen), InVintory (mørke skjermer med krem tekst og dempet aksent).
+Samme struktur som B, snudd. Kan være kveldsmodus for B (`prefers-color-scheme`) eller eget valg.
 
 | Rolle | Farge | Kontrast |
 |---|---|---|
-| Bakgrunn | `#121214` | |
-| Flate / flate-2 | `#1E1E22` / `#2A2A30` | 1,13 / 1,31 mot bakgrunn – bruk flate-2 til kort, eller kant |
-| Kant, felt | `#80808C` | 4,3 mot flate |
-| Tekst | `#F4F1EA` | 16,6 / 14,7 / 12,6 |
-| Dempet tekst | `#B4AFA6` | 8,6 mot bakgrunn, 6,5 mot flate-2 |
-| Vin-aksent | `#F0728F` (rosévin, 346°) | 6,7 mot bakgrunn, 5,1 mot flate-2 |
-| Tekst på vin-aksent | `#2A0A12` | 6,5 |
-| Vinyl-aksent | `#58C7C0` (display-turkis, 176°) | 9,2 mot bakgrunn, 7,0 mot flate-2 |
-| Tekst på vinyl-aksent | `#06211F` | 8,3 |
-| Feil / suksess | `#FF8A70` / `#7FD1A0` | 8,1 / 10,3 |
+| Bakgrunn | `#0F0F10` | |
+| Flate / flate-2 | `#1A1A1C` / `#262629` | 1,1 / 1,3 mot bakgrunn – rader står på bakgrunnen med hårstrek, flate-2 bare til ark og felt |
+| Hårstrek | `#3A3A3F` | 1,7 |
+| Feltkant | `#8A8A92` | 5,6 mot bakgrunn, 5,1 mot flate |
+| Tekst | `#F5F2EC` | 17,1 / 15,6 / 13,5 |
+| Dempet tekst | `#A8A49E` | 7,7 / 7,0 / 6,1 |
+| Primærknapp | `#F5F2EC` med tekst `#0F0F10` | 17,1 |
+| Vin-aksent | `#E39AA6` | 8,6 / 7,8 / 6,8 |
+| Vin-tint | `#3A2529` | tekst 12,7 |
+| Vinyl-aksent | `#8EC1D6` | 9,8 / 8,9 / 7,7 |
+| Vinyl-tint | `#22323A` | tekst 11,9 |
+| Feil / suksess | `#FF8A70` / `#7FD1A0` | 7,6 / 9,5 mot flate |
 
-- **Typografi:** Atkinson Hyperlegible Next overalt. Tall i tabellsiffer.
-- **Kjennetegn:** flate, matte kort. Vurdering som stort tall. Aksent bare på det aktive.
-- **Styrke:** behagelig om kvelden, bilder lyser, nærmest dagens uttrykk – men med reell forskjell på samlingene (170° mot 12°).
-- **Risiko:** fortsatt tungt i sterkt butikklys. Mørk-på-mørk-fellen kommer tilbake hvis kortene bruker `#1E1E22` uten kant.
-
-#### B – Lys: «Etikett»
-
-Papirhvitt, blekksvart tekst, én dyp farge per samling. Som en vinetikett eller en innerpose. Best i butikken.
-
-| Rolle | Farge | Kontrast |
-|---|---|---|
-| Bakgrunn | `#FAF7F2` | |
-| Flate (kort) | `#FFFFFF` med kant `#E4DDD2` | kant 1,26 – dekorativ; kortene bæres også av skygge |
-| Kant, felt | `#8A8178` | 3,8 mot hvit, 3,6 mot bakgrunn |
-| Tekst | `#1C1A18` | 16,2 / 17,4 |
-| Dempet tekst | `#5E574F` | 6,7 / 7,1 |
-| Vin-aksent | `#7A1F3D` (burgunder, 340°) | 9,4 mot bakgrunn. Hvit tekst på: 10,0 |
-| Vin-tint (valgt merke, notat) | `#F3E3E8` | tekst 14,0 |
-| Vinyl-aksent | `#0F5C63` (petrol, 185°) | 7,2 mot bakgrunn. Hvit tekst på: 7,7 |
-| Feil / suksess | `#B3261E` / `#1E6B3A` | 6,1 / 6,1 |
-
-- **Typografi:** Atkinson Hyperlegible Next for alt som leses. En serif med kraftige streker (f.eks. Fraunces eller Source Serif 4, rettstilt) bare på skjermtitler.
-- **Kjennetegn:** mye luft erstattes av tette, tydelige rader. Tynne linjer, fargede statusmerker, burgunder/petrol topplinje som viser samlingen.
-- **Styrke:** høyest lesbarhet i lys, flest elementer per skjerm, burgunderen fra dagens app lever videre som aksent.
-- **Risiko:** kan bli kontoraktig. Trenger bildene og én fargeflate per skjerm for å ha sjel. Skarpt om kvelden – vurder mørk variant via `prefers-color-scheme` (da er A og B samme system).
+- **Fonter:** **Google Sans Flex** alene, som Discogs bruker én grotesk. Vekt 600 på titler.
+- **Listehode:** som Discogs – synlig søkefelt som pille med rund strekkodeknapp ved siden av. Første rad ca. 190 px.
+- **Rader:** rett på bakgrunnen, hårstrek mellom. Bokstavskiller i vinyl.
+- **Knapper:** primær er lys pille med mørk tekst (Vivino og Discogs bruker nøytral knapp, ikke merkefarge). Sekundær med ramme.
+- **Aksentene er dempet,** ikke neon (kap. 11, punkt 10), og brukes bare på aktiv plass i bunnlinjen, typeprikk og statusmerke.
+- **Risiko:** tyngst i sterkt lys. Ingen av referansene er mørke i hovedflaten, så dette er det svakest begrunnede valget.
 
 #### C – Fargerik: «Platebar»
 
-Kremhvit bunn, store fargeflater, store omslag. Plakat og platebutikk. Samlingen eier hele toppfeltet i sin farge.
+**Referanse:** Discogs' profilskjerm (heldekkende fargeflate øverst med hvit tekst), CLZ Music (farget topplinje, omslagsrutenett), InVintory (store tall, piller), Vivino (svarte pilleknapper, varm bakgrunn).
 
 | Rolle | Farge | Kontrast |
 |---|---|---|
-| Bakgrunn | `#FFF4E4` | |
-| Flate (kort) | `#FFFFFF` | |
-| Kant, felt | `#8C7F92` | 3,5 mot bakgrunn, 3,8 mot hvit |
-| Tekst | `#1B1420` | 16,5 / 18,0 |
-| Dempet tekst | `#5A4E60` | 7,2 |
-| Vin-farge | `#B3154F` (bringebær, 338°) | 6,2 mot bakgrunn. Hvit på: 6,7. Krem på: 6,2 |
-| Vinyl-farge | `#1F4FD8` (kobolt, 224°) | 6,1 mot bakgrunn. Hvit på: 6,6. Krem på: 6,1 |
-| Uthevingsfarge | `#FFC83D` (gul) | tekst på: 11,6. **Bare som flate med mørk tekst** – gul på vin/vinyl er 4,3 (holder for symboler, ikke for liten tekst) |
-| Feil / suksess | `#C22B1E` / `#17693A` | 5,3 / 6,2 |
+| Bakgrunn | `#F7F3ED` | |
+| Flate | `#FFFFFF` | |
+| Feltkant | `#857E76` | 3,6 mot bakgrunn, 4,0 mot hvit |
+| Tekst | `#1A1A1A` | 15,7 / 17,4 |
+| Dempet tekst | `#5F5A55` | 6,2 / 6,8 |
+| Vin-flate (toppfelt) | `#A31D3A` | hvit tekst 7,5. Dempet tekst på flaten `#F0D9DE`: 5,6 |
+| Vinyl-flate (toppfelt) | `#185E68` | hvit tekst 7,4. Dempet tekst på flaten `#DDEBED`: 6,1 |
+| Primærknapp | `#1A1A1A` med hvit tekst | 17,4 |
+| Utheving (vurderingsmerke) | `#F5C400` med tekst `#1A1A1A` | 10,6. Alltid med tall i – gult mot bakgrunnen er bare 1,5 |
+| Feil / suksess | `#B3261E` / `#1E6B3A` | 5,9 / 5,9 |
 
-- **Typografi:** en karakterfull grotesk på titler (f.eks. Bricolage Grotesque), Atkinson Hyperlegible Next på resten.
-- **Kjennetegn:** farget toppfelt med samlingsnavn og tall. Vinyl som rutenett med store omslag, vin som rader med stående etikett. Runde, fylte knapper. Vurdering som gult merke med tall.
-- **Styrke:** umulig å ta feil av samling. Gøy. Bildene blir hovedsak.
-- **Risiko:** bringebær og kobolt har lik lyshet (1,01:1) – skillet er rent fargetone, så formsignalet (etikett mot omslag, ikon) er **påkrevd**. Kan bli masete rundt notater og lange skjemaer; hold skjemaflater nøytrale.
+- **Fonter:** **Lexend Deca** alene (målt hos InVintory, SIL OFL). Vekt 600 på titler, 400 ellers.
+- **Listehode:** heldekkende fargeflate i samlingens farge, ca. 190 px: tittel, stort antall («42 viner»), søkefelt som hvit pille med skannknapp. Filterraden ligger under, på lys bunn.
+- **Vinyl:** rutenett med 3 omslag som standard (CLZ). Vin: rader med stående etikett.
+- **Knapper:** svarte piller (Vivino, Discogs). Fargen sitter i toppfeltet, ikke i knappene.
+- **Skjema og detalj:** nøytrale. Fargeflaten krymper til en smal topplinje.
+- **Risiko:** vin- og vinylfargen har lik lyshet (1,02:1), så skillet er fargetone. Egen plass i bunnlinjen og bildeformen bærer resten. Mest arbeid å holde stramt.
 
-### 10.6 Hva brukeren bør få velge mellom
+### 12.8 Hva brukeren bør få velge mellom
 
-Legg de tre ved siden av hverandre med samme skjerm, i denne rekkefølgen: **liste (vin) → liste (vinyl) → detalj → legg til**. Det er listen og samlingsbyttet som skiller retningene mest. Si rett ut at A og B kan kombineres (lys om dagen, mørk om kvelden), mens C er et eget valg.
+Vis samme skjerm side om side i rekkefølgen **liste (vin) → liste (vinyl) → detalj → legg til**. Si rett ut:
+
+- **B er den best begrunnede.** Den følger det vinappene gjør.
+- **A er B i mørk drakt** og kan leveres som kveldsmodus i stedet for eget valg.
+- **C er et annet temperament** med samme struktur.
+
+Før mockupene vises: gå gjennom kap. 11 linje for linje mot hver skjerm.
