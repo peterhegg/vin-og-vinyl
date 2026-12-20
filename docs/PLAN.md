@@ -2,7 +2,12 @@
 
 Levende plan. Oppdateres på slutten av hver fase (kryss av + flytt «Nåværende fase»).
 Enkeltkilde for status. Memory-fil: `project_vin_og_vinyl.md`.
-Arkitekturen er låst i `docs/ARCHITECTURE.md` (ADR-1 … ADR-8) — les den før Fase 2–6.
+Arkitekturen er låst i `docs/ARCHITECTURE.md` (ADR-1 … ADR-9) — les den før Fase 2–6.
+
+> **Status 20.12.2026:** alle 12 faser er ferdige, og appen er videreutviklet i øktene i
+> `docs/OKTPLAN.md`: nytt tema «B · Lys Etikett» (`docs/THEME.md`, erstatter «Kjeller og
+> grafitt» fra Fase 7), statistikk, ny strekkodeskanner og synk trinn 1 (ADR-9).
+> Sluttstatus og det som venter på deg: `docs/SLUTTRAPPORT.md`. Fase-tekstene under er historikk.
 
 Gjenoppta i ny chat: kjør `/vinyl-fase` — den leser denne fila og gir deg modell,
 effort, skills og kickoff-melding for neste fase.
@@ -138,6 +143,7 @@ Bytt modell i app-ens modellvelger (øverst i Code-fanen) før du starter fasen.
 ### Fase 7 — Tema + ikoner rebrand
 - **Modell:** Fable · **Effort:** medium · **Egen chat:** ja
 - **Skills:** `theme-factory` (tokens), `canvas-design` (app-ikon)
+- *(Erstattet 20.12.2026: temaet er nå «B · Lys Etikett», se `docs/THEME.md`. Teksten under er historikk.)*
 - Behold burgunder vin-palett, legg til vinyl-aksent (grafitt/blekk + messing). Nytt app-ikon (vin + vinyl-motiv): 192/512/512-maskable, favicon, apple-touch. Oppdater `docs/ICON_PHILOSOPHY.md`.
 - `--accent`/`--accent-soft` finnes alt (gull-alias fra Fase 4) og brukes av tellelinjas
   `data-active`, vinyl-kortene og `RatingInput` med `glyph="disc"`. Bytt dem per
@@ -305,7 +311,7 @@ eksport → tøm → import, og ekte v1-fil. Deretter hele UI-flyten i appen: im
 filvelgeren, «2 viner · 2 plater» i tellelinja, miniatyr tegnet, fullbilde i `covers`,
 og alle fire feilmeldingene. Prod-bygg grønt.
 
-Fase 7 gjort: tema «Kjeller og grafitt» dokumentert i `docs/THEME.md`. Tokensettet
+Fase 7 gjort *(historikk: temaet ble erstattet av «B · Lys Etikett» 20.12.2026, se `docs/THEME.md`)*: tema «Kjeller og grafitt» dokumentert i `docs/THEME.md`. Tokensettet
 vinyl overstyrer ble større enn de to planen nevnte: `--accent`, `--accent-soft`,
 `--accent-tint`, `--accent-gradient`, `--on-accent` **og** `--surface`/`--surface-2` → grafitt
 (`#22161E`/`#2C2228`, luminansmatchet mot burgunder så ingen kontrast endres). Det er

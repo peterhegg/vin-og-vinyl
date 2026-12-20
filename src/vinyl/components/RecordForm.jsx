@@ -25,7 +25,7 @@ import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import Icon from "../../shared/components/Icon.jsx";
 import TopBar from "../../shared/components/TopBar.jsx";
 import FieldError from "../../shared/components/FieldError.jsx";
-import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
+import DuplicateNotice, { DuplicateStatus } from "../../shared/components/DuplicateNotice.jsx";
 import FormFooter from "../../shared/components/FormFooter.jsx";
 import LeaveFormSheet from "../../shared/components/LeaveFormSheet.jsx";
 import { useLeaveGuard, sameFields } from "../../shared/useLeaveGuard.js";
@@ -162,6 +162,7 @@ export default function RecordForm({
       <TopBar icon="close" label="Avbryt" onNav={leave.cancel} title={initial?.id ? "Rediger plate" : "Ny plate"} />
 
       <div className="sub-body form-body">
+        <DuplicateStatus title={duplicate ? recordLabel(duplicate) : null} where="plata" />
         {duplicate && (
           <DuplicateNotice
             title={recordLabel(duplicate)}

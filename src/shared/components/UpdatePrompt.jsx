@@ -10,10 +10,14 @@ import Icon from "./Icon.jsx";
  * taps "Oppdater" here, or until the app is closed. App.jsx registers the
  * service worker (it must, on every screen) and shows this only where nothing
  * unsaved can be lost: never in a form, a detail view or the scanner.
+ *
+ * No live role here: a region that mounts already filled is skipped by many
+ * screen readers. App.jsx announces it through a status line that is always
+ * mounted (Q2-10).
  */
 export default function UpdatePrompt({ onUpdate, onLater }) {
   return (
-    <section className="notice" role="status" aria-label="Ny versjon">
+    <section className="notice" aria-label="Ny versjon">
       <Icon name="refresh" />
       <p className="notice-body">Ny versjon av appen er klar.</p>
       <div className="notice-actions">

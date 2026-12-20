@@ -216,6 +216,49 @@ export function useNav() {
     }, LEAVE_ADD_FALLBACK_MS);
   }, []);
 
+  // After a delete on a detail screen. On the entry the app was opened on there
+  // is nothing to go back to, and history.back() would do nothing (or leave the
+  // app in a browser tab), leaving a blank screen: that entry becomes the list
+  // instead (Q2-13).
+  const leaveDetail = useCallback(() => {
+    const id = navRef.current.detailId;
+    const toList = () => {
+      if (navRef.current.detailId !== id) return;
+      const next = { ...navRef.current, tab: "list", detailId: null, form: null, add: null };
+      window.history.replaceState({ nav: next, depth: depthOf(window.history.state) }, "");
+      navRef.current = next;
+      setNav(next);
+    };
+    const state = window.history.state;
+    if (state?.pad) {
+      // The start entry, with the confirmation sheet's pad on top. The sheet
+      // takes its pad away as it closes (dropPad); a back() here as well would
+      // step out of the app. Once the pad is gone, the start entry becomes the list.
+      // Should the pad still be there then (another sheet holds it, or the
+      // pop was slow), take it away here first, or the deleted entry would
+      // stay underneath the list and a back gesture would land on it.
+      setTimeout(() => {
+        if (navRef.current.detailId !== id) return;
+        if (!window.history.state?.pad) {
+          toList();
+          return;
+        }
+        padPopUntil = Date.now() + OWN_BACK_WINDOW_MS;
+        window.history.back();
+        setTimeout(toList, LEAVE_ADD_FALLBACK_MS);
+      }, LEAVE_ADD_FALLBACK_MS);
+      return;
+    }
+    if (depthOf(state) === 0) {
+      toList();
+      return;
+    }
+    markOwnBack();
+    window.history.back();
+    // Should the step back land on the deleted entry again, leave it for the list.
+    setTimeout(toList, LEAVE_ADD_FALLBACK_MS);
+  }, []);
+
   const setCollection = useCallback(
     (collection) => go({ collection, tab: "list", detailId: null, form: null, add: null }),
     [go]
@@ -264,6 +307,7 @@ export function useNav() {
     nav: navWithCover,
     back,
     leaveAdd,
+    leaveDetail,
     setCollection,
     setTab,
     openStats,

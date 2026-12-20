@@ -18,6 +18,21 @@ import { useScrollMemory } from "./shared/useScrollMemory.js";
 import WineScreen, { WINE_FILTER_DEFAULTS } from "./wine/WineScreen.jsx";
 import VinylScreen, { RECORD_FILTER_DEFAULTS } from "./vinyl/VinylScreen.jsx";
 
+/**
+ * The service worker is only checked for a new version when the app loads, and
+ * a PWA left open for days would never hear of one (Q2-12). Look again each
+ * time the app comes back to the foreground, at most once an hour.
+ */
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+function watchForUpdates(registration) {
+  let last = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || navigator.onLine === false || Date.now() - last < UPDATE_CHECK_MS) return;
+    last = Date.now();
+    registration.update().catch(() => {});
+  });
+}
+
 // App shell (ADR-2). Four main screens share the bottom navigation: the two
 // collections, search across both, and "Mer". Detail, form and add screens
 // take over the whole shell with their own top bar and action bar.
@@ -29,6 +44,7 @@ export default function App() {
     nav,
     back,
     leaveAdd,
+    leaveDetail,
     setCollection,
     setTab,
     openStats,
@@ -42,7 +58,9 @@ export default function App() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW: (_url, registration) => registration && watchForUpdates(registration),
+  });
 
   // Kept here, above the screens, so a filter or a search survives a visit to
   // a detail screen or another tab.
@@ -112,6 +130,7 @@ export default function App() {
     onImport: () => setTab("more"),
     onStats: openStats,
     onBack: back,
+    onLeaveDetail: leaveDetail,
   };
 
   return (
@@ -122,6 +141,11 @@ export default function App() {
           <span>Uten nett. Du kan bla og redigere, men ikke søke etter nye.</span>
         </div>
       )}
+
+      {/* Always mounted, so the update line is announced when it appears (Q2-10). */}
+      <p className="sr-only" role="status">
+        {needRefresh && !inSubview && nav.tab === "list" ? "Ny versjon av appen er klar." : ""}
+      </p>
 
       <main className="app-main">
         {inStats ? (

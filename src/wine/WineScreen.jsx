@@ -32,6 +32,7 @@ export default function WineScreen({
   onImport,
   onStats,
   onBack,
+  onLeaveDetail,
 }) {
   const { wines, loading, error, stats, addWine, updateWine, deleteWine } = db;
 
@@ -57,7 +58,7 @@ export default function WineScreen({
   if (nav.detailId) {
     if (!detailWine) {
       if (loading || deletedId === nav.detailId) return null;
-      return <MissingEntry text="Denne vinen finnes ikke lenger." onBack={onBack} />;
+      return <MissingEntry text="Denne vinen finnes ikke lenger." onBack={onLeaveDetail} />;
     }
     return (
       <WineDetail
@@ -68,7 +69,7 @@ export default function WineScreen({
         onDelete={async (id) => {
           await deleteWine(id);
           setDeletedId(id);
-          onBack();
+          onLeaveDetail();
         }}
         onRate={(myScore, myNotes) => updateWine({ ...detailWine, myScore, myNotes })}
         onToggleWantAgain={(wantAgain) => updateWine({ ...detailWine, wantAgain })}

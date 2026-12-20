@@ -33,6 +33,7 @@ export default function VinylScreen({
   onImport,
   onStats,
   onBack,
+  onLeaveDetail,
 }) {
   const { records, loading, error, stats, addRecord, updateRecord, deleteRecord, getCover } = db;
   const [detailCover, setDetailCover] = useState(null);
@@ -72,7 +73,7 @@ export default function VinylScreen({
   if (nav.detailId) {
     if (!detailRecord) {
       if (loading || deletedId === nav.detailId) return null;
-      return <MissingEntry text="Denne plata finnes ikke lenger." onBack={onBack} />;
+      return <MissingEntry text="Denne plata finnes ikke lenger." onBack={onLeaveDetail} />;
     }
     return (
       <RecordDetail
@@ -84,7 +85,7 @@ export default function VinylScreen({
         onDelete={async (id) => {
           await deleteRecord(id);
           setDeletedId(id);
-          onBack();
+          onLeaveDetail();
         }}
         onRate={(myRating, myNotes) => updateRecord({ ...detailRecord, myRating, myNotes })}
         onSetStatus={(status) => updateRecord({ ...detailRecord, status })}

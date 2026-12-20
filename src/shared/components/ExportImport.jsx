@@ -9,7 +9,6 @@ import {
   backupFilename,
   BackupError,
 } from "../backup.js";
-import { planReplaces } from "../merge.js";
 import ImportPreview, { both } from "./ImportPreview.jsx";
 import Icon from "./Icon.jsx";
 
@@ -140,25 +139,28 @@ export default function ExportImport({ wines, records, onImported, status }) {
     }
   };
 
-  // Step 2, on confirm: save what the phone has now if anything will be replaced
-  // or deleted, then write. No safety copy, no import.
+  // Step 2, on confirm: if the import will replace or delete anything, save
+  // what the phone holds right then, and only then write. No safety copy, no
+  // import. Decided on the plan that is written, not the preview's.
   const confirmImport = async () => {
     setBusy("import");
-    try {
-      if (!isEmpty && planReplaces(prepared.plans[mode])) {
-        try {
-          saveBlob(await createBackupBlob({ wines, records }), backupFilename(new Date(), "for-import"));
-        } catch {
-          setResult({ error: "safety_failed" });
-          return;
-        }
+    let safetyFailed = false;
+    const saveSafetyCopy = async (current) => {
+      try {
+        saveBlob(await createBackupBlob(current), backupFilename(new Date(), "for-import"));
+      } catch (e) {
+        safetyFailed = true;
+        throw e;
       }
-      const done = await applyImport(prepared.incoming, mode);
+    };
+    try {
+      const done = await applyImport(prepared.incoming, mode, { beforeReplace: saveSafetyCopy });
       setResult({ mode, counts: done.counts });
       setPrepared(null);
       await onImported?.();
     } catch (err) {
-      setResult({ error: err instanceof BackupError ? err.code : "import_failed" });
+      if (safetyFailed) setResult({ error: "safety_failed" });
+      else setResult({ error: err instanceof BackupError ? err.code : "import_failed" });
     } finally {
       setBusy(null);
     }

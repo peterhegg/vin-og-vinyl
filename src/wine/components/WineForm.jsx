@@ -19,7 +19,7 @@ import PhotoCapture from "../../shared/components/PhotoCapture.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import Stepper from "../../shared/components/Stepper.jsx";
 import FieldError from "../../shared/components/FieldError.jsx";
-import DuplicateNotice from "../../shared/components/DuplicateNotice.jsx";
+import DuplicateNotice, { DuplicateStatus } from "../../shared/components/DuplicateNotice.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import FormFooter from "../../shared/components/FormFooter.jsx";
 import LeaveFormSheet from "../../shared/components/LeaveFormSheet.jsx";
@@ -115,6 +115,7 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
       <TopBar icon="close" label="Avbryt" onNav={leave.cancel} title={initial?.id ? "Rediger vin" : "Ny vin"} />
 
       <div className="sub-body form-body">
+        <DuplicateStatus title={duplicate ? wineTitle(duplicate) : null} where="vinen" />
         {duplicate && (
           <DuplicateNotice
             title={wineTitle(duplicate)}

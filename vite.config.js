@@ -22,6 +22,20 @@ function requireProxyUrl(mode, command) {
   }
 }
 
+/**
+ * `npm run dev` without VITE_PROXY_URL left the bare placeholder in the CSP, and
+ * the console flagged it as an invalid source on every load (Q2-14). The dev
+ * server drops it instead; a production build still stops (requireProxyUrl).
+ */
+const devProxyPlaceholder = {
+  name: "dev-proxy-placeholder",
+  apply: "serve",
+  transformIndexHtml: {
+    order: "post",
+    handler: (html) => html.replace(" %VITE_PROXY_URL%", ""),
+  },
+};
+
 export default defineConfig(({ mode, command }) => {
   requireProxyUrl(mode, command);
   return {
@@ -30,6 +44,7 @@ export default defineConfig(({ mode, command }) => {
     worker: { format: "es" },
     plugins: [
       react(),
+      devProxyPlaceholder,
       VitePWA({
         // A new version waits for the user's "Oppdater" (UpdatePrompt.jsx), so an
         // open page never loses files it still needs (Q1-11). The app registers

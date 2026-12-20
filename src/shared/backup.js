@@ -30,7 +30,7 @@ import { safeImageDataUrl, safeStamp } from "./sanitize.js";
 import { makeThumbnail } from "./image.js";
 import { markExported, markCollectionChanged, requestPersistentStorage } from "./backupStatus.js";
 import { getDeviceId, observeStamp } from "./syncMeta.js";
-import { COLLECTIONS, changedAtOf, planMerge, planRestore, planWrites } from "./merge.js";
+import { COLLECTIONS, changedAtOf, planMerge, planRestore, planReplaces, planWrites } from "./merge.js";
 import { normalizeWine } from "../wine/wineSchema.js";
 import { normalizeRecord } from "../vinyl/recordSchema.js";
 
@@ -364,10 +364,18 @@ async function commitOps(ops) {
  * Import a normalised file in `mode` ("merge" or "restore"). The plan is made
  * again from what the phone holds right now — not reused from the preview — so a
  * change made in between is weighed too. Returns the plan that was written.
+ *
+ * `beforeReplace({ wines, records })` runs when that plan replaces or deletes
+ * something, with exactly what the phone holds, before anything is written: the
+ * caller saves its safety copy there. If it throws, nothing is imported.
  */
-export async function applyImport(incoming, mode) {
-  const result = plan(mode, incoming, await readLocal());
+export async function applyImport(incoming, mode, { beforeReplace } = {}) {
+  const local = await readLocal();
+  const result = plan(mode, incoming, local);
   if (!planWrites(result)) return result;
+  if (beforeReplace && planReplaces(result)) {
+    await beforeReplace({ wines: [...local.wines.values()], records: [...local.records.values()] });
+  }
   await commitOps(result.ops);
 
   for (const item of [...incoming.wines, ...incoming.records]) observeStamp(item.time);

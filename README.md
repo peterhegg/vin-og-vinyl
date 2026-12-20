@@ -2,12 +2,12 @@
 
 Personlig samlings-PWA for **vin og vinyl** på ett sted. Alt lagres lokalt på enheten i IndexedDB — ingen konto, ingen server.
 
-- **Vin:** søk opp viner fra Vinmonopolet (eller skann strekkode / legg inn manuelt), gi dine egne korkpoeng og smaksnotater, hold styr på lageret ditt og ønskelista.
+- **Vin:** søk opp viner fra Vinmonopolet (eller skann strekkode / legg inn manuelt), gi din egen vurdering og smaksnotater, hold styr på lageret ditt og ønskelista.
 - **Vinyl:** registrer plater du eier og plater på ønskelista, med data fra Discogs (artist, album, år, trykk, plateselskap, katalognr, format), tilstands­grading og egne notater.
 
-> **Status:** ferdig bygget — begge samlinger, sikkerhetsgjennomgått og testet mot
-> prod-bundelen. Det som gjenstår er dine egne nøkler og deploy:
-> se **[`docs/DEPLOY.md`](docs/DEPLOY.md)**.
+> **Status:** live på GitHub Pages, Workeren er deployet. Hva som er gjort, hva som
+> ikke er testet, og hva som venter på deg: **[`docs/SLUTTRAPPORT.md`](docs/SLUTTRAPPORT.md)**.
+> Oppsett fra bunnen: **[`docs/DEPLOY.md`](docs/DEPLOY.md)**.
 
 ## Stack
 
@@ -64,6 +64,9 @@ VITE_APP_TOKEN=<samme token som CLIENT_TOKEN i Workeren>
 ## Discogs-API
 
 Vinyl-oppslag går gjennom **samme** Worker-proxy som vin. Ingen ny variabel i klienten.
+Legger du inn ditt eget Discogs-token under **Mer**, søker telefonen direkte mot
+`api.discogs.com` i stedet. Det tokenet blir bare på telefonen og er aldri med i
+sikkerhetskopien eller fila du sender til en annen enhet.
 
 ### 1. Skaff token
 
@@ -114,7 +117,11 @@ ikke ekte autentisering — derfor rate-limit i tillegg.
 
 ## Eksport / import
 
-Under Innstillinger kan du eksportere hele samlingen til én JSON-fil (`vin-og-vinyl-eksport-YYYY-MM-DD.json`) — bilder er inkludert som base64, så ingenting går tapt. Import validerer fila og fletter inn på `id` (nye rader legges til, eksisterende overskrives).
+Under **Mer**:
+
+- **Last ned sikkerhetskopi:** hele samlingen i én JSON-fil (`vin-og-vinyl-eksport-YYYY-MM-DD.json`), med bilder som base64.
+- **Send til annen enhet:** samme fil via delingsmenyen (som `.txt` der Chrome ikke deler `.json`).
+- **Hent fra fil:** viser hva som skjer før noe skrives. *Slå sammen* lar den nyeste endringen vinne på hver oppføring, og slettinger følger med. *Gjenopprett* lar fila erstatte oppføringene her og sletter ingenting. Erstattes eller slettes noe, lastes en sikkerhetskopi av det du har ned først. Formatet og flettregelen står i `docs/ARCHITECTURE.md` (ADR-6, ADR-9).
 
 ## Deploy
 
@@ -134,8 +141,8 @@ proxy-kall blir blokkert av nettleseren.
 | Fil | Innhold |
 |---|---|
 | `docs/PLAN.md` | Faseplan og status — enkeltkilde for hvor prosjektet står |
-| `docs/ARCHITECTURE.md` | ADR-1 … ADR-8, den bindende arkitekturen |
-| `docs/THEME.md` | Fargetokens, «Kjeller og grafitt» |
+| `docs/ARCHITECTURE.md` | ADR-1 … ADR-9, den bindende arkitekturen |
+| `docs/THEME.md` | Tema og tokens, «B · Lys Etikett» (erstattet «Kjeller og grafitt» 20.12.2026) |
 | `docs/ICON_PHILOSOPHY.md` | Ikonspråk og hvordan PNG-ene rasteres fra SVG |
 | `docs/DEPLOY.md` | Sjekkliste for å få appen live |
 | `BUG-REPORT.md` | Sikkerhets- og buggjennomgang fra Fase 9 |

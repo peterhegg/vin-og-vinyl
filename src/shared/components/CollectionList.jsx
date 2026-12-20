@@ -22,7 +22,15 @@ export default function CollectionList({
   onStats,
   children,
 }) {
-  if (loading || error) return <CollectionLoadState loading={loading} error={error} />;
+  // The notices too: a new version may be what fixes a database that will not open (Q2-12).
+  if (loading || error) {
+    return (
+      <>
+        {error && notices}
+        <CollectionLoadState loading={loading} error={error} />
+      </>
+    );
+  }
 
   if (total === 0) {
     return (
