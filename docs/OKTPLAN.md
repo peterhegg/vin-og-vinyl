@@ -103,13 +103,16 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 
 ## Venter på deg
 
-- Discogs-token i appen: Innstillinger → Discogs-søk.
+- Discogs-token i appen: Mer → Discogs-søk.
 - **Teste strekkodeskanneren på telefonen** (publisert). Lukk appen helt og åpne den to ganger først. Leser den ikke: skjermbilde av «Diagnostikk».
 
 - Q1-02: flytte appen til egen adresse (deler i dag lagring med Språkappen og Meditering). Billigst før samlingen er lagt inn.
 
 - Foto-registrering (fra H): Anthropic-konto, kreditt og `ANTHROPIC_API_KEY` som Worker-secret, `@anthropic-ai/sdk`, deploy. Sjekk om Cloudflare-kontoen er Free eller Paid.
 - Automatisk synk (fra H): Worker-deploy og ditt ja.
+- Slette gammel Worker `vinkjeller-proxy` (svarer fortsatt, gammel kode uten sperre; appen bruker den ikke). Krever ditt ja.
+- Selvhostede fonter: krever nedlasting (hentes nå fra Google Fonts).
+- Vite-oppgradering til 8.1.7+ (Q1-07): krever nedlasting; berører bare utviklingsserveren.
 
 ## Endringslogg
 
