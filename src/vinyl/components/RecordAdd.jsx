@@ -7,8 +7,17 @@ import AddScreen from "../../shared/components/AddScreen.jsx";
 import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
 import { searchErrorText } from "../../shared/searchErrors.js";
+import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
+import { onBackPress } from "../../shared/useNav.js";
+import { filterVersions } from "../versionFilter.js";
+import PressingSheet from "./PressingSheet.jsx";
 
 const MAX_LOCAL = 5;
+
+const SEARCH_BY = [
+  { value: "name", label: "Navn" },
+  { value: "catno", label: "Katalognummer" },
+];
 
 const toItem = (r) => ({
   id: r.id,
@@ -19,16 +28,25 @@ const toItem = (r) => ({
 
 /**
  * Add a record. Looks in the user's own records first ("do I have this?"),
- * then Discogs. Discogs hits the user already has are marked.
+ * then Discogs. Discogs hits the user already has are marked. A hit opens as a
+ * pressing to check against the disc; from there all pressings can be listed.
  *
  * A scanned code is kept through name searches (also on the way back from the
  * form) and goes with whatever record is added next, until "Fjern" or a new scan.
  */
 export default function RecordAdd({ records, add, online, onSelect, onManual, onOpenExisting, onRemember, onBack }) {
-  const { results, loading, error, search, lookupByBarcode, getRelease, getCover, clear } = useDiscogs();
+  const { results, loading, error, search, lookupByBarcode, getRelease, getVersions, getCover, clear } =
+    useDiscogs();
   const [term, setTerm] = useState(add?.term ?? "");
   const [notFound, setNotFound] = useState(false);
-  const [pickingId, setPickingId] = useState(null);
+  const [picking, setPicking] = useState(false);
+  // What the search field holds: a name, or a catalog number.
+  const [by, setBy] = useState(add?.by ?? "name");
+  // The pressing being looked at: { hit, release, loading }.
+  const [preview, setPreview] = useState(null);
+  // All pressings of one record: { masterId, artist, title, items, page, pages, loading }.
+  const [versions, setVersions] = useState(null);
+  const [versionQuery, setVersionQuery] = useState("");
   // What the last lookup was: { kind: "text", term } or { kind: "scan", ean }.
   const [lookup, setLookup] = useState(null);
   // The scanned code the next added record gets. Outlives name searches.
@@ -42,15 +60,42 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     [records, ean]
   );
 
-  const searchText = (q) => {
+  const closeLists = () => {
+    setPreview(null);
+    setVersions(null);
+  };
+
+  // Android's back gesture leaves the list of pressings, not the whole screen.
+  const listingVersions = Boolean(versions);
+  useEffect(() => (listingVersions ? onBackPress(() => setVersions(null)) : undefined), [listingVersions]);
+
+  const searchText = (q, kind = by) => {
+    // The long number printed by the catalog number is the barcode, also on
+    // sleeves that carry no bars.
+    const digits = q.replace(/[\s-]/g, "");
+    if (/^\d{12,14}$/.test(digits)) {
+      handleBarcode(digits);
+      return;
+    }
     setNotFound(false);
+    closeLists();
     setLookup({ kind: "text", term: q });
-    search(q);
+    search(q, kind);
+  };
+
+  const changeBy = (value) => {
+    setBy(value);
+    onRemember({ by: value });
+    closeLists();
+    clear();
+    setLookup(null);
+    setNotFound(false);
   };
 
   // Own records first; only an unknown code costs a Discogs lookup.
   const handleBarcode = async (code) => {
     setNotFound(false);
+    closeLists();
     clear();
     setEan(code);
     setLookup({ kind: "scan", ean: code });
@@ -77,17 +122,24 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   const changeTerm = (value) => {
     setTerm(value);
     if (!value) {
+      closeLists();
       clear();
       setLookup(null);
       setNotFound(false);
     }
   };
 
-  const choose = async (hit) => {
-    if (pickingId != null) return;
-    setPickingId(hit.id);
+  const open = async (hit) => {
+    setPreview({ hit, release: null, loading: true });
+    const release = await getRelease(hit.id);
+    setPreview((p) => (p?.hit.id === hit.id ? { hit, release, loading: false } : p));
+  };
+
+  const pick = async () => {
+    if (picking || !preview) return;
+    const { hit, release } = preview;
+    setPicking(true);
     try {
-      const release = (await getRelease(hit.id)) || hit;
       const mapped = mapReleaseToRecord(release) || mapReleaseToRecord(hit);
       if (!mapped) return;
       // Keep the code the user actually scanned, also when the record was then
@@ -98,8 +150,37 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       const cover = hit.hasImage ? await getCover(hit.id).catch(() => null) : null;
       onSelect({ record: mapped, cover });
     } finally {
-      setPickingId(null);
+      setPicking(false);
     }
+  };
+
+  const loadVersions = async (base, page) => {
+    setVersions({ ...base, loading: true });
+    const data = await getVersions(base.masterId, page);
+    setVersions((v) => {
+      // Closed, or another record's list was opened meanwhile.
+      if (v?.masterId !== base.masterId) return v;
+      if (!data) return { ...v, loading: false };
+      return { ...v, items: [...base.items, ...data.versions], page: data.page, pages: data.pages, loading: false };
+    });
+  };
+
+  const showVersions = () => {
+    const { hit, release } = preview;
+    const combined = splitCombinedTitle(hit.title);
+    setPreview(null);
+    setVersionQuery("");
+    loadVersions(
+      {
+        masterId: release?.masterId || hit.masterId,
+        artist: release?.artist || combined.artist,
+        title: release?.title || combined.title,
+        items: [],
+        page: 0,
+        pages: 1,
+      },
+      1
+    );
   };
 
   // Recomputed per lookup, not per keystroke in the search field.
@@ -113,7 +194,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   const manualInitial = () => {
     const initial = {};
     const q = term.trim();
-    if (q) {
+    if (q && by === "catno") initial.catalogNumber = q;
+    else if (q) {
       const { artist, title } = splitCombinedTitle(q);
       if (artist) {
         initial.artist = artist;
@@ -132,8 +214,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   return (
     <AddScreen
       title="Legg til plate"
-      searchLabel="Søk etter plate på Discogs"
-      placeholder="Artist eller tittel"
+      searchLabel={by === "catno" ? "Søk på katalognummer på Discogs" : "Søk etter plate på Discogs"}
+      placeholder={by === "catno" ? "f.eks. SHVL 804" : "Artist eller tittel"}
       add={add}
       term={term}
       onTerm={changeTerm}
@@ -143,6 +225,16 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       onRemember={onRemember}
       onBack={onBack}
     >
+      <div className="pad stack-xs">
+        <SegmentedToggle ariaLabel="Søk på" options={SEARCH_BY} value={by} onChange={changeBy} />
+        {by === "catno" && (
+          <p className="hint">
+            Står på ryggen av omslaget, på baksiden eller på etiketten. Et tall på 12–13 siffer ved siden av er
+            strekkoden, og kan også skrives her.
+          </p>
+        )}
+      </div>
+
       {!online && (
         <p className="hint pad">Uten nett kan du ikke søke i Discogs, men du kan legge inn plata manuelt.</p>
       )}
@@ -156,7 +248,13 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
         )}
         {error && <p className="error-text">{searchErrorText(error, "Discogs")}</p>}
         {loading && <p className="hint">Søker…</p>}
-        {pickingId != null && <p className="hint">Henter utgivelsen…</p>}
+        {lookup?.kind === "text" && !loading && !error && !results.length && (
+          <p className="hint">
+            {by === "catno"
+              ? "Discogs fant ingen plate med det katalognummeret. Prøv uten bindestrek og mellomrom, eller søk på navn."
+              : "Discogs fant ingen treff."}
+          </p>
+        )}
         {notFound && !error && (
           <p className="hint">
             Discogs fant ingen plate med den strekkoden. Strekkoden følger med inn i skjemaet.
@@ -179,21 +277,37 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       {/* Own records first: it answers "do I have this?" even when the search fails. */}
       <LocalMatches heading="Du har fra før" items={local.map(toItem)} onOpen={onOpenExisting} />
 
-      {results.length > 0 && (
-        <section aria-label="Treff på Discogs">
-          <h2 className="group-head">Fra Discogs</h2>
+      {versions ? (
+        <section aria-label="Alle utgaver">
+          <h2 className="group-head">Utgaver av {versions.title}</h2>
+          <div className="pad stack-sm">
+            <button type="button" className="btn btn-secondary" onClick={() => setVersions(null)}>
+              Tilbake til treffene
+            </button>
+            <div className="field">
+              <label htmlFor="versionQuery">Snevre inn</label>
+              <input
+                id="versionQuery"
+                autoComplete="off"
+                placeholder="Land, år eller katalognummer"
+                value={versionQuery}
+                onChange={(e) => setVersionQuery(e.target.value)}
+              />
+            </div>
+          </div>
           <ul className="list">
-            {results.map((hit, i) => {
-              const { artist, title } = splitCombinedTitle(hit.title);
+            {filterVersions(versions.items, versionQuery).map((v) => {
+              const hit = { ...v, title: `${versions.artist} - ${versions.title}`, masterId: versions.masterId };
               const owned = recordForHit(records, hit);
-              const summary = hitSummary(hit);
               return (
-                <li key={hit.id ?? i}>
-                  <button type="button" className="hit" onClick={() => choose(hit)} disabled={pickingId != null}>
+                <li key={v.id}>
+                  <button type="button" className="hit" onClick={() => open(hit)}>
                     <span className="hit-text">
-                      <span className="t-name">{artist ? title : hit.title}</span>
-                      {artist && <span className="t-meta">{artist}</span>}
-                      {summary && <span className="t-small soft">{summary}</span>}
+                      <span className="t-name">
+                        {[v.country || "Ukjent land", v.year].filter(Boolean).join(" · ")}
+                      </span>
+                      <span className="t-meta">{[v.label, v.catalogNumber].filter(Boolean).join(" · ")}</span>
+                      <span className="t-small soft">{(v.formats || []).join(", ")}</span>
                     </span>
                     {owned && <span className="badge">{RECORD_STATUS_LABEL[owned.status]}</span>}
                   </button>
@@ -201,7 +315,62 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
               );
             })}
           </ul>
+          <div className="pad stack-sm" aria-live="polite">
+            {versions.loading && <p className="hint">Henter utgaver…</p>}
+            {!versions.loading && versions.items.length > 0 && !filterVersions(versions.items, versionQuery).length && (
+              <p className="hint">
+                Ingen av de {versions.items.length} hentede utgavene passer.
+              </p>
+            )}
+            {!versions.loading && versions.page < versions.pages && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                onClick={() => loadVersions(versions, versions.page + 1)}
+              >
+                Hent flere utgaver
+              </button>
+            )}
+          </div>
         </section>
+      ) : (
+        results.length > 0 && (
+          <section aria-label="Treff på Discogs">
+            <h2 className="group-head">Fra Discogs</h2>
+            <ul className="list">
+              {results.map((hit, i) => {
+                const { artist, title } = splitCombinedTitle(hit.title);
+                const owned = recordForHit(records, hit);
+                const summary = [hitSummary(hit), hit.catalogNumber].filter(Boolean).join(" · ");
+                return (
+                  <li key={hit.id ?? i}>
+                    <button type="button" className="hit" onClick={() => open(hit)}>
+                      <span className="hit-text">
+                        <span className="t-name">{artist ? title : hit.title}</span>
+                        {artist && <span className="t-meta">{artist}</span>}
+                        {summary && <span className="t-small soft">{summary}</span>}
+                      </span>
+                      {owned && <span className="badge">{RECORD_STATUS_LABEL[owned.status]}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )
+      )}
+
+      {preview && (
+        <PressingSheet
+          hit={preview.hit}
+          release={preview.release}
+          loading={preview.loading}
+          error={error ? searchErrorText(error, "Discogs") : null}
+          picking={picking}
+          onPick={pick}
+          onVersions={!versions && (preview.release?.masterId || preview.hit.masterId) ? showVersions : null}
+          onClose={() => setPreview(null)}
+        />
       )}
     </AddScreen>
   );

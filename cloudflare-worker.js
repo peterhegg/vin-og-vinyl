@@ -24,6 +24,9 @@
  *   GET /barcode?ean=<ean>          → one product by EAN   → { found, product? }
  *                                    (unpublished vinmonopolet.no endpoint, see below)
  *   GET /discogs/search?q=<term>    → Discogs release search    → { results: [...] }
+ *   GET /discogs/search?catno=<no>  → same, by catalog number   → { results: [...] }
+ *   GET /discogs/versions/<id>      → vinyl pressings of a master (?page=)
+ *                                                              → { versions, page, pages }
  *   GET /discogs/barcode?ean=<ean>  → Discogs barcode search    → { results: [...] }
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
  *   GET /discogs/cover/<id>         → the release's cover art as image bytes
@@ -44,7 +47,7 @@
  *     drops from ~150 kB to ~1 kB.
  */
 
-import { isEan, projectRelease, projectSearchHit, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
+import { isEan, projectRelease, projectSearchHit, projectVersions, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
 import { fetchProductFacts } from "./src/wine/productPage.js";
 
@@ -407,6 +410,7 @@ function matchRoute(pathname) {
   if (prev2 === "discogs" && /^\d{1,12}$/.test(last)) {
     if (prev === "release") return { name: "discogs_release", param: last };
     if (prev === "cover") return { name: "discogs_cover", param: last };
+    if (prev === "versions") return { name: "discogs_versions", param: last };
     return null;
   }
   if (last === "search") return { name: "vinmonopolet_search" };
@@ -539,9 +543,10 @@ async function handle(request, env, ctx, cors) {
       case "discogs_barcode": {
         let query;
         if (route.name === "discogs_search") {
+          const catno = cleanQuery(url.searchParams.get("catno"));
           const q = cleanQuery(url.searchParams.get("q"));
-          if (!q) return json({ error: "missing_query" }, 400, cors);
-          query = `q=${encodeURIComponent(q)}`;
+          if (!q && !catno) return json({ error: "missing_query" }, 400, cors);
+          query = catno ? `catno=${encodeURIComponent(catno)}` : `q=${encodeURIComponent(q)}`;
         } else {
           const ean = (url.searchParams.get("ean") || "").trim();
           if (!isEan(ean)) return json({ error: "invalid_ean" }, 400, cors);
@@ -581,6 +586,20 @@ async function handle(request, env, ctx, cors) {
         const projected = projectRelease(await res.json());
         if (!projected.id) return json({ error: "not_found" }, 404, cors);
         return store(json(projected, 200, cors), CACHE_SECONDS.release);
+      }
+
+      case "discogs_versions": {
+        const page = (url.searchParams.get("page") || "1").trim();
+        if (!/^[1-9]\d{0,2}$/.test(page)) return json({ error: "invalid_page" }, 400, cors);
+        const res = await discogsFetch(
+          `/masters/${route.param}/versions?format=Vinyl&sort=released&sort_order=asc&per_page=100&page=${page}`,
+          env
+        );
+        if (!res.ok) {
+          await logUpstreamFailure("discogs_versions", res);
+          return upstreamFailure(res, cors);
+        }
+        return store(json(projectVersions(await res.json()), 200, cors), CACHE_SECONDS.release);
       }
 
       case "discogs_cover": {

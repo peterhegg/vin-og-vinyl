@@ -12,6 +12,8 @@ import {
   RECORD_FORMATS,
   GOLDMINE,
   GOLDMINE_LABEL,
+  GOLDMINE_MEDIA_HINT,
+  GOLDMINE_SLEEVE_HINT,
   YEAR_MIN,
   yearMax,
   recordLabel,
@@ -60,10 +62,15 @@ const splitList = (s) => {
   return out;
 };
 
-const GradeSelect = ({ id, label, value, onChange }) => (
+const GradeSelect = ({ id, label, value, hints, onChange }) => (
   <div className="field">
     <label htmlFor={id}>{label}</label>
-    <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+    <select
+      id={id}
+      value={value ?? ""}
+      aria-describedby={value ? `${id}-hint` : undefined}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
       <option value="">Ikke satt</option>
       {GOLDMINE.map((g) => (
         <option key={g} value={g}>
@@ -71,6 +78,11 @@ const GradeSelect = ({ id, label, value, onChange }) => (
         </option>
       ))}
     </select>
+    {value && (
+      <p id={`${id}-hint`} className="hint">
+        {hints[value]}
+      </p>
+    )}
   </div>
 );
 
@@ -308,12 +320,14 @@ export default function RecordForm({
               id="mediaCondition"
               label="Platetilstand"
               value={record.mediaCondition}
+              hints={GOLDMINE_MEDIA_HINT}
               onChange={(mediaCondition) => set({ mediaCondition })}
             />
             <GradeSelect
               id="sleeveCondition"
               label="Omslagstilstand"
               value={record.sleeveCondition}
+              hints={GOLDMINE_SLEEVE_HINT}
               onChange={(sleeveCondition) => set({ sleeveCondition })}
             />
           </div>
@@ -356,7 +370,7 @@ export default function RecordForm({
               <textarea
                 id="pressingNote"
                 value={record.pressingNote}
-                placeholder="f.eks. 2021 reissue, 180 g, gatefold, blå vinyl"
+                placeholder="f.eks. 2021 reissue, 180 g, matriks A: XYZ-1"
                 onChange={(e) => set({ pressingNote: e.target.value })}
               />
             </div>

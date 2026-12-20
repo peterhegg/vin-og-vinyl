@@ -6,6 +6,8 @@ import {
   getDiscogsToken,
   directSearch,
   directBarcode,
+  directCatalogNumber,
+  directVersions,
   directRelease,
   directCoverUrl,
 } from "./discogsDirect.js";
@@ -106,10 +108,27 @@ export function useDiscogs() {
     }
   }, []);
 
+  /** By name ("artist title"), or with `by: "catno"` by catalog number. */
   const search = useCallback(
-    (term) => runSearch((signal) => directSearch(term, signal), "discogs/search", { q: term }),
+    (term, by) =>
+      by === "catno"
+        ? runSearch((signal) => directCatalogNumber(term, signal), "discogs/search", { catno: term })
+        : runSearch((signal) => directSearch(term, signal), "discogs/search", { q: term }),
     [runSearch]
   );
+
+  /** One page of a record's pressings, or null when the lookup failed. */
+  const getVersions = useCallback(async (masterId, page = 1) => {
+    setError(null);
+    try {
+      return getDiscogsToken()
+        ? await directVersions(masterId, page)
+        : await proxyJson(`discogs/versions/${encodeURIComponent(masterId)}`, { page });
+    } catch (e) {
+      setError(withTokenHint(e));
+      return null;
+    }
+  }, []);
 
   const lookupByBarcode = useCallback(
     (ean) => runSearch((signal) => directBarcode(ean, signal), "discogs/barcode", { ean }),
@@ -160,5 +179,5 @@ export function useDiscogs() {
     setLoading(false);
   }, []);
 
-  return { results, loading, error, search, lookupByBarcode, getRelease, getCover, clear };
+  return { results, loading, error, search, lookupByBarcode, getRelease, getVersions, getCover, clear };
 }

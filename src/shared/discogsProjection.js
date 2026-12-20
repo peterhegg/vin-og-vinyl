@@ -70,6 +70,53 @@ export function projectRelease(r) {
     styles: dedupe(r?.styles || []).slice(0, 8),
     barcode: firstBarcode(r?.identifiers),
     hasImage: Array.isArray(r?.images) && r.images.length > 0,
+    // What tells two pressings of the same record apart, to compare with the disc.
+    runouts: runouts(r?.identifiers),
+    notes: boundedText(r?.notes, MAX_NOTES),
+  };
+}
+
+const MAX_RUNOUTS = 24;
+const MAX_NOTES = 600;
+
+const boundedText = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** The strings etched or stamped next to the label ("run-out groove"). */
+function runouts(identifiers) {
+  if (!Array.isArray(identifiers)) return [];
+  const out = [];
+  for (const i of identifiers) {
+    if (String(i?.type || "").toLowerCase() !== "matrix / runout") continue;
+    const value = boundedText(i?.value, 200);
+    if (!value) continue;
+    out.push({ value, description: boundedText(i?.description, 100) });
+    if (out.length >= MAX_RUNOUTS) break;
+  }
+  return out;
+}
+
+/** One row of a master's version list, shaped like a search hit without its title. */
+function projectVersion(v) {
+  const major = Array.isArray(v?.major_formats) ? v.major_formats : [];
+  const detail = typeof v?.format === "string" ? v.format.split(",").map((f) => f.trim()) : [];
+  return {
+    id: Number(v?.id) || null,
+    year: asYear(parseInt(v?.released, 10)),
+    country: boundedText(v?.country, 100),
+    label: cleanName(boundedText(v?.label, 200)),
+    catalogNumber: v?.catno === "none" ? "" : boundedText(v?.catno, 100),
+    formats: dedupe([...major, ...detail]).slice(0, 8),
+    hasImage: Boolean(v?.thumb),
+  };
+}
+
+/** `/masters/<id>/versions`: one page of the pressings of a record. */
+export function projectVersions(raw) {
+  const list = Array.isArray(raw?.versions) ? raw.versions : [];
+  return {
+    versions: list.map(projectVersion).filter((v) => v.id),
+    page: Number(raw?.pagination?.page) || 1,
+    pages: Number(raw?.pagination?.pages) || 1,
   };
 }
 

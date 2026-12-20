@@ -8,7 +8,7 @@
 // device's localStorage. It goes to api.discogs.com only, never to the Worker, and
 // is not part of the backup file.
 
-import { projectRelease, projectSearchHit, coverImageUrl } from "../shared/discogsProjection.js";
+import { projectRelease, projectSearchHit, projectVersions, coverImageUrl } from "../shared/discogsProjection.js";
 
 const API = "https://api.discogs.com";
 const TOKEN_KEY = "vin-og-vinyl.discogsToken";
@@ -90,6 +90,15 @@ async function searchReleases(query, signal) {
 
 export const directSearch = (term, signal) =>
   searchReleases(`q=${encodeURIComponent(term.trim().slice(0, 100))}`, signal);
+
+export const directCatalogNumber = (catno, signal) =>
+  searchReleases(`catno=${encodeURIComponent(catno.trim().slice(0, 100))}`, signal);
+
+/** Every vinyl pressing of one record (a Discogs "master"), oldest first. */
+export async function directVersions(masterId, page, signal) {
+  const query = `format=Vinyl&sort=released&sort_order=asc&per_page=100&page=${page}`;
+  return projectVersions(await discogsGet(`/masters/${encodeURIComponent(masterId)}/versions?${query}`, signal));
+}
 
 export const directBarcode = (ean, signal) =>
   searchReleases(`barcode=${encodeURIComponent(ean)}`, signal);

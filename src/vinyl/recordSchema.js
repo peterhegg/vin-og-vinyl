@@ -40,6 +40,30 @@ export const GOLDMINE_LABEL = {
   "P": "Poor (P)",
 };
 
+/** What each grade looks like, to help grading the disc itself. */
+export const GOLDMINE_MEDIA_HINT = {
+  "M": "Aldri spilt, helt uten merker.",
+  "NM": "Nesten ny. Ingen synlige riper, ingen støy.",
+  "VG+": "Lette overflatemerker som nesten ikke høres.",
+  "VG": "Synlige riper og noe knitring, men spiller uten hopp.",
+  "G+": "Mange riper og tydelig støy, spiller hele veien.",
+  "G": "Mye slitasje og støy gjennom hele plata.",
+  "F": "Skadet: hopp eller hakk.",
+  "P": "Sprukket, skjev eller ikke spillbar.",
+};
+
+/** The same scale for the sleeve. */
+export const GOLDMINE_SLEEVE_HINT = {
+  "M": "Som ny, gjerne i uåpnet plast.",
+  "NM": "Nesten ny. Ingen bretter, ringer eller rifter.",
+  "VG+": "Lett kantslitasje eller svak ringslitasje.",
+  "VG": "Tydelig ringslitasje, små rifter eller skrift.",
+  "G+": "Mye slitasje, revne sømmer eller tape.",
+  "G": "Svært slitt, men henger sammen.",
+  "F": "Store rifter, fuktskade eller manglende deler.",
+  "P": "Knapt et omslag igjen.",
+};
+
 /** Lower rank is a better copy — lets "at least VG+" be a simple comparison. */
 export const GOLDMINE_RANK = Object.fromEntries(GOLDMINE.map((g, i) => [g, i]));
 

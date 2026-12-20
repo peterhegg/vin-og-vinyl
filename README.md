@@ -98,6 +98,8 @@ mellomlagres 24 t, bom 1 t. Ved sperre (403/429/botsjekk) svarer Workeren
 | Rute | Gir |
 |------|-----|
 | `GET /discogs/search?q=` | `{ results: [...] }` — inntil 25 treff |
+| `GET /discogs/search?catno=` | samme form, oppslag på katalognummer |
+| `GET /discogs/versions/<id>?page=` | vinylutgavene av én plate (Discogs «master»), eldste først |
 | `GET /discogs/barcode?ean=` | samme form, oppslag på strekkode |
 | `GET /discogs/release/<id>` | én utgivelse, trimmet til faste felt |
 | `GET /discogs/cover/<id>` | coverbildet som bytes |
