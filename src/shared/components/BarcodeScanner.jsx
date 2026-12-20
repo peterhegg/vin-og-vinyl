@@ -125,7 +125,11 @@ export default function BarcodeScanner({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onCancel]);
 
-  useEffect(() => (closeOnBack ? onBackPress(onCancel) : undefined), [closeOnBack, onCancel]);
+  // Registered once: a parent that passes a new `onCancel` on every render must
+  // not move the scanner above a sheet opened on top of it (Q2-05).
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  useEffect(() => (closeOnBack ? onBackPress(() => cancelRef.current()) : undefined), [closeOnBack]);
 
   // A dialog takes focus when it opens and hands it back when it closes
   // (WCAG 2.4.3). The typed-digits field takes it itself when that mode opens.

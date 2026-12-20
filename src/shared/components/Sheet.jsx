@@ -18,12 +18,14 @@ let overflowBeforeSheets = "";
  *
  * `children` is the body (usually a `.sheet-body`), `foot` the pinned actions.
  * `headAction` replaces the close button, e.g. with "Nullstill".
+ * `describedBy` is the id of the text an alertdialog warns with (Q2-07).
  */
 export default function Sheet({
   title,
   role = "dialog",
   onClose,
   headAction,
+  describedBy,
   foot,
   initialFocusRef,
   children,
@@ -50,7 +52,8 @@ export default function Sheet({
       }
       if (e.key !== "Tab" || !sheetRef.current) return;
       const items = [...sheetRef.current.querySelectorAll(FOCUSABLE)].filter(
-        (el) => !el.disabled && el.offsetParent !== null
+        // tabIndex: a radio group has one tab stop, the checked option (Q2-05).
+        (el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null
       );
       if (!items.length) return;
       const first = items[0];
@@ -110,6 +113,7 @@ export default function Sheet({
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={describedBy}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >

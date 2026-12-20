@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import Sheet from "./Sheet.jsx";
 
 /**
@@ -9,6 +9,7 @@ import Sheet from "./Sheet.jsx";
  */
 export default function LeaveFormSheet({ onKeepEditing, onDiscard }) {
   const keepRef = useRef(null);
+  const bodyId = useId();
 
   return (
     <Sheet
@@ -16,6 +17,7 @@ export default function LeaveFormSheet({ onKeepEditing, onDiscard }) {
       role="alertdialog"
       onClose={onKeepEditing}
       initialFocusRef={keepRef}
+      describedBy={bodyId}
       foot={
         <>
           <button ref={keepRef} type="button" className="btn btn-primary btn-block" onClick={onKeepEditing}>
@@ -28,7 +30,7 @@ export default function LeaveFormSheet({ onKeepEditing, onDiscard }) {
       }
     >
       <div className="sheet-body">
-        <p>Det du har skrevet i skjemaet, er ikke lagret.</p>
+        <p id={bodyId}>Det du har skrevet i skjemaet, er ikke lagret.</p>
       </div>
     </Sheet>
   );

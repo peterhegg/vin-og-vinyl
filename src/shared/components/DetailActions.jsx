@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useSaveGuard } from "../useSaveGuard.js";
 import Icon from "./Icon.jsx";
 import IconButton from "./IconButton.jsx";
@@ -14,6 +14,7 @@ import Sheet from "./Sheet.jsx";
 export default function DetailActions({ onEdit, onDelete, text }) {
   const [step, setStep] = useState(null); // "menu" | "confirm" | null
   const keepRef = useRef(null);
+  const bodyId = useId();
   const { busy, error, run } = useSaveGuard();
 
   return (
@@ -55,6 +56,7 @@ export default function DetailActions({ onEdit, onDelete, text }) {
           role="alertdialog"
           onClose={() => setStep(null)}
           initialFocusRef={keepRef}
+          describedBy={bodyId}
           foot={
             <>
               {error && (
@@ -77,7 +79,7 @@ export default function DetailActions({ onEdit, onDelete, text }) {
           }
         >
           <div className="sheet-body">
-            <p>{text.confirmBody}</p>
+            <p id={bodyId}>{text.confirmBody}</p>
           </div>
         </Sheet>
       )}

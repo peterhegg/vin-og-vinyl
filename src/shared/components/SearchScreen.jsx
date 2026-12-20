@@ -66,6 +66,9 @@ export default function SearchScreen({
       </div>
 
       <div aria-live="polite">
+        {asked && ready && !none && (
+          <p className="sr-only">{plural(wineHits.length + recordHits.length, "treff", "treff")}</p>
+        )}
         {!asked && <p className="hint pad">Søker i både viner og plater. Skann en strekkode for å se om du har den.</p>}
         {ean && (
           <p className="summary">

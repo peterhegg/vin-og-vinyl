@@ -20,3 +20,33 @@ const navigationRoute = new NavigationRoute(handler, {
   denylist: [/^\/__/, /\/[^/?]+\.[^/]+$/],
 });
 registerRoute(navigationRoute);
+
+// Google Fonts (Q2-02): the typefaces live on Google's servers, which the
+// precache cannot hold. Keep a copy here so the app keeps its look offline,
+// and so a cold start offline does not wait on a request that cannot finish.
+// The stylesheet is served from the copy and refreshed behind it; the font
+// files have versioned URLs and never change.
+const FONT_CACHE = "google-fonts-v1";
+const FONT_CSS_HOST = "fonts.googleapis.com";
+const FONT_FILE_HOST = "fonts.gstatic.com";
+
+async function fromFontCache(event) {
+  const cache = await caches.open(FONT_CACHE);
+  const hit = await cache.match(event.request);
+  const isFile = new URL(event.request.url).hostname === FONT_FILE_HOST;
+  if (hit && isFile) return hit;
+  const fresh = fetch(event.request).then(async (res) => {
+    if (res.ok) await cache.put(event.request, res.clone());
+    return res;
+  });
+  if (!hit) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return hit;
+}
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const { hostname } = new URL(event.request.url);
+  if (hostname !== FONT_CSS_HOST && hostname !== FONT_FILE_HOST) return;
+  event.respondWith(fromFontCache(event));
+});

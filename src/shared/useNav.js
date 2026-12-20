@@ -80,11 +80,41 @@ export function setLeaveGuard(guard, owner = guard) {
  */
 const backHandlers = [];
 
+/**
+ * Every entry the app writes carries its `depth`: 0 for the entry the app was
+ * opened on, one more for each push. On depth 0 there is nothing behind the
+ * page, so a back gesture there leaves (minimises) the app without any
+ * popstate — and a sheet open on the start screen could not be closed with it
+ * (Q2-01). While a sheet is open on depth 0, a `pad` entry with the same
+ * screen is put on top, so the gesture has an entry to pop. Closing the sheet
+ * some other way takes the pad away again.
+ */
+const depthOf = (state) => (Number.isInteger(state?.depth) ? state.depth : 0);
+let padPopUntil = 0;
+
+function padFirstEntry() {
+  const state = window.history.state;
+  if (depthOf(state) > 0) return;
+  window.history.pushState({ ...state, depth: 1, pad: true }, "");
+}
+
+// Deferred: one sheet often closes as the next one opens (a menu that leads to
+// a confirmation), and StrictMode re-runs effects; the pad stays for those.
+function dropPad() {
+  setTimeout(() => {
+    if (backHandlers.length > 0 || !window.history.state?.pad) return;
+    padPopUntil = Date.now() + OWN_BACK_WINDOW_MS;
+    window.history.back();
+  }, 0);
+}
+
 export function onBackPress(handler) {
   backHandlers.push(handler);
+  padFirstEntry();
   return () => {
     const i = backHandlers.lastIndexOf(handler);
     if (i !== -1) backHandlers.splice(i, 1);
+    if (backHandlers.length === 0) dropPad();
   };
 }
 
@@ -112,18 +142,35 @@ export function useNav() {
     // Stamp our state onto the entry the app loaded on, so a later back() that
     // lands here restores a real state object instead of null.
     if (!window.history.state?.nav) {
-      window.history.replaceState({ nav: navRef.current }, "");
+      window.history.replaceState({ nav: navRef.current, depth: 0 }, "");
     }
     const onPop = (e) => {
+      // A pad taken away by dropPad(): the entry below shows the same screen.
+      if (Date.now() < padPopUntil) {
+        padPopUntil = 0;
+        return;
+      }
       const ownBack = Date.now() < ownBackUntil;
       ownBackUntil = 0;
       const closeTop = ownBack ? null : backHandlers[backHandlers.length - 1];
       if (closeTop) closeTop();
       if (closeTop || leaveGuard?.()) {
         // The browser has already stepped back: put the screen's entry on top
-        // again, so the screen and the history still agree.
-        window.history.pushState({ nav: navRef.current }, "");
+        // again, so the screen and the history still agree. Popping a pad
+        // landed on the same screen already; then only a sheet still open
+        // underneath needs a new pad.
+        if (!sameNav(restore(e.state?.nav), navRef.current)) {
+          window.history.pushState({ nav: navRef.current, depth: depthOf(e.state) + 1 }, "");
+        } else if (backHandlers.length > 1) {
+          padFirstEntry();
+        }
         return;
+      }
+      // A pad left behind when a sheet on the start screen led elsewhere:
+      // step past it, or the next back gesture would seem to do nothing.
+      if (e.state?.pad && depthOf(e.state) > 0) {
+        padPopUntil = Date.now() + OWN_BACK_WINDOW_MS;
+        window.history.back();
       }
       const next = restore(e.state?.nav);
       navRef.current = next;
@@ -141,9 +188,9 @@ export function useNav() {
   const go = useCallback((patch, { replace = false } = {}) => {
     const next = { ...navRef.current, ...patch };
     if (sameNav(navRef.current, next)) return;
-    const entry = { nav: next };
-    if (replace) window.history.replaceState(entry, "");
-    else window.history.pushState(entry, "");
+    const depth = depthOf(window.history.state);
+    if (replace) window.history.replaceState({ nav: next, depth }, "");
+    else window.history.pushState({ nav: next, depth: depth + 1 }, "");
     navRef.current = next;
     setNav(next);
   }, []);
@@ -163,7 +210,7 @@ export function useNav() {
     setTimeout(() => {
       if (!navRef.current.form) return;
       const next = { ...navRef.current, tab: "list", detailId: null, form: null, add: null };
-      window.history.replaceState({ nav: next }, "");
+      window.history.replaceState({ nav: next, depth: depthOf(window.history.state) }, "");
       navRef.current = next;
       setNav(next);
     }, LEAVE_ADD_FALLBACK_MS);

@@ -107,8 +107,10 @@ input, select, textarea { font: inherit; color: inherit; }
 ::placeholder { color: var(--text-soft); opacity: 1; }
 
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-/* Headings that take focus when a screen opens: moved there, not highlighted. */
-[tabindex="-1"]:focus { outline: none; }
+/* Headings and dialogs that take focus when they open: moved there, not
+   highlighted. Not every [tabindex="-1"]: a radio out of the tab order still
+   needs its ring when the arrow keys move to it (Q2-04). */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .sheet:focus, .scanner:focus { outline: none; }
 
 .sr-only {
   position: absolute;
@@ -645,6 +647,8 @@ button.stat:focus-visible { outline-offset: -2px; }
 
 .stats-body { padding: 4px 0 calc(32px + var(--safe-b)); display: flex; flex-direction: column; gap: 16px; }
 .figures .stat { min-height: 0; justify-content: space-between; }
+/* "Snittvurdering" is one long word in a narrow column (Q2-09). */
+.figures dt { overflow-wrap: anywhere; hyphens: auto; }
 .figures-note { padding: 0 var(--gutter); margin-top: -8px; }
 
 .chart { padding: 16px var(--gutter) 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
@@ -782,7 +786,8 @@ button.stat:focus-visible { outline-offset: -2px; }
 .seg button:focus-visible { outline-offset: -4px; }
 .seg button[aria-checked="true"]:focus-visible,
 .seg button[aria-pressed="true"]:focus-visible { outline-color: var(--bg); }
-.seg button:disabled { opacity: 0.55; }
+.seg button:disabled,
+.seg button[aria-disabled="true"] { opacity: 0.55; }
 
 .stepper { display: flex; align-items: center; min-height: var(--tap); border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .stepper .iconbtn { border-radius: 0; }
