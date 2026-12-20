@@ -10,8 +10,13 @@
 //     "deviceId": "…",                 optional, which install wrote the file
 //     "wines":   [ /* as in v1, plus optional updatedAt */ ],
 //     "records": [ /* with coverImageBase64 joined in from the covers store */ ],
+//                  (wines and records with extra photos also carry
+//                   "photos": [ { "id": "…", "full": "data:…" } ] for their photoIds)
 //     "tombstones": [ { "collection": "wine", "id": "…", "deletedAt": "…" } ]   optional
 //   }
+//
+// `photoIds` and `photos` are optional additions to version 2 as well: an older
+// app keeps the main photo and skips the rest.
 //
 // `deviceId`, `updatedAt` and `tombstones` came with merging between devices
 // (ADR-H2). They are optional additions to version 2, not a version 3: an older
@@ -27,6 +32,8 @@
 
 import { openDB, reqToPromise, commitStores, getStore, getStores, STORE, tombstone } from "./idb.js";
 import { safeImageDataUrl, safeStamp } from "./sanitize.js";
+import { photoRows } from "./photos.js";
+import { dbGetPhotos } from "./photoStore.js";
 import { makeThumbnail } from "./image.js";
 import { markExported, markCollectionChanged, requestPersistentStorage } from "./backupStatus.js";
 import { getDeviceId, observeStamp } from "./syncMeta.js";
@@ -39,11 +46,11 @@ export const BACKUP_VERSION = 2;
 
 const MIME = "application/json;charset=utf-8";
 
-/** Covers read per transaction, and records serialised before the buffer is flushed. */
+/** Entries serialised, with their images, before the buffer is flushed. */
 const BATCH = 20;
 
-/** Wines and tombstones carry no separate store, so they only need a flush ceiling. */
-const WINE_FLUSH = 100;
+/** Tombstones carry no images, so they only need a flush ceiling. */
+const TOMBSTONE_FLUSH = 100;
 
 /** More tombstones than any real shelf will ever have; a hand-made file gets no further. */
 const MAX_TOMBSTONES = 100_000;
@@ -52,9 +59,10 @@ const MAX_TOMBSTONES = 100_000;
  * Refuse a file this large before reading it. `file.text()` decodes the whole
  * thing into one JS string and `JSON.parse` builds a second copy of it; a few
  * hundred megabytes of that kills the tab on a phone with no message at all.
- * A real backup of a big shelf — covers included — is a few tens of megabytes.
+ * A shelf of covers is a few tens of megabytes; with several photos per entry it
+ * can pass a hundred, and a file the app wrote must be one it can read back.
  */
-export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 256 * 1024 * 1024;
 
 /** Thrown by parseBackup and readBackupFile. `code` drives the message the UI shows. */
 export class BackupError extends Error {
@@ -124,31 +132,34 @@ export async function createBackupBlob({ wines = [], records = [] } = {}) {
       '  "wines": ['
   );
 
-  wines.forEach((wine, i) => {
-    parts.push(`${i ? "," : ""}\n    ${JSON.stringify(wine)}`);
-    if (parts.length >= WINE_FLUSH) flush();
-  });
+  // Images live in their own stores (ADR-4). The file is meant to be
+  // self-contained: they are joined back in, only where there are any.
+  const writeEntries = async (entries, hasCover) => {
+    for (let i = 0; i < entries.length; i += BATCH) {
+      const slice = entries.slice(i, i + BATCH);
+      const covers = hasCover ? await readCovers(db, slice.map((r) => r.id)) : null;
+      for (const [j, item] of slice.entries()) {
+        const full = covers?.get(item.id);
+        const photos = await dbGetPhotos(item.photoIds);
+        const entry = {
+          ...item,
+          ...(full ? { coverImageBase64: full } : null),
+          ...(photos.length ? { photos } : null),
+        };
+        parts.push(`${i + j ? "," : ""}\n    ${JSON.stringify(entry)}`);
+      }
+      flush();
+    }
+  };
 
+  await writeEntries(wines, false);
   parts.push('\n  ],\n  "records": [');
-  flush();
-
-  for (let i = 0; i < records.length; i += BATCH) {
-    const slice = records.slice(i, i + BATCH);
-    const covers = await readCovers(db, slice.map((r) => r.id));
-    slice.forEach((record, j) => {
-      const full = covers.get(record.id);
-      // The file is meant to be self-contained: join the full cover back in, but
-      // only when there is one, so coverless records cost nothing.
-      const entry = full ? { ...record, coverImageBase64: full } : record;
-      parts.push(`${i + j ? "," : ""}\n    ${JSON.stringify(entry)}`);
-    });
-    flush();
-  }
+  await writeEntries(records, true);
 
   parts.push('\n  ],\n  "tombstones": [');
   tombstones.forEach(({ collection, id, deletedAt }, i) => {
     parts.push(`${i ? "," : ""}\n    ${JSON.stringify({ collection, id, deletedAt })}`);
-    if (parts.length >= WINE_FLUSH) flush();
+    if (parts.length >= TOMBSTONE_FLUSH) flush();
   });
 
   parts.push("\n  ]\n}\n");
@@ -276,6 +287,9 @@ export function normalizeTombstones(list) {
   return out;
 }
 
+/** A raw entry's extra photos, or null when the file predates them. */
+const filePhotos = (raw) => (Array.isArray(raw?.photoIds) ? photoRows(raw.photos) : null);
+
 /**
  * Sanitise everything a file brings, once, before either plan looks at it. Each
  * entry carries `time`, when it last changed, worked out from the raw entry: an
@@ -291,7 +305,7 @@ export async function normalizeImport({ wines = [], records = [], tombstones = [
     if (!entry) continue;
     const time = changedAtOf(raw);
     entry.updatedAt = time;
-    wineItems.push({ entry, time });
+    wineItems.push({ entry, time, photos: filePhotos(raw) });
   }
 
   const recordItems = [];
@@ -308,7 +322,7 @@ export async function normalizeImport({ wines = [], records = [], tombstones = [
         // A cover we cannot decode is not worth losing the record over.
       }
     }
-    recordItems.push({ entry, full, time });
+    recordItems.push({ entry, full, time, photos: filePhotos(raw) });
   }
 
   return { wines: wineItems, records: recordItems, tombstones: normalizeTombstones(tombstones) };
@@ -342,7 +356,10 @@ const plan = (mode, incoming, local) =>
  */
 async function commitOps(ops) {
   const db = await openDB();
-  await commitStores(db, [STORE.WINES, STORE.RECORDS, STORE.COVERS, STORE.TOMBSTONES], (s) => {
+  const names = [STORE.WINES, STORE.RECORDS, STORE.COVERS, STORE.PHOTOS, STORE.TOMBSTONES];
+  await commitStores(db, names, (s) => {
+    for (const id of ops.deletePhotos) s[STORE.PHOTOS].delete(id);
+    for (const row of ops.putPhotos) s[STORE.PHOTOS].put(row);
     for (const id of ops.deleteWines) s[STORE.WINES].delete(id);
     for (const id of ops.deleteRecords) {
       s[STORE.RECORDS].delete(id);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createWine } from "./wineSchema.js";
+import { planPhotoChange } from "../shared/photos.js";
+import { dbGetPhotos, deleteWithPhotos } from "../shared/photoStore.js";
 import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
 import { nextStamp, observeRows } from "../shared/syncMeta.js";
@@ -33,10 +35,26 @@ export const dbUpdateWine = dbPutWine;
 /** The wine goes, and a tombstone stays so another device learns it was deleted. */
 export async function dbDeleteWine(id) {
   const db = await openDB();
-  await commitStores(db, [STORE.WINES, STORE.TOMBSTONES], (s) => {
-    s[STORE.WINES].delete(id);
+  await commitStores(db, [STORE.WINES, STORE.PHOTOS, STORE.TOMBSTONES], (s) => {
+    deleteWithPhotos(s[STORE.WINES], s[STORE.PHOTOS], id);
     s[STORE.TOMBSTONES].put(tombstone("wine", id, nextStamp()));
   });
+}
+
+/** Add, remove or re-order one wine's photos (planPhotoChange), in one transaction. */
+export async function dbChangeWinePhotos(id, change) {
+  const db = await openDB();
+  const wine = await dbGetWine(id);
+  if (!wine) throw new Error("wine_missing");
+  const extras = await dbGetPhotos(wine.photoIds);
+  const next = planPhotoChange({ main: wine.labelImageBase64, extras }, change);
+  const entry = createWine({ ...wine, labelImageBase64: next.main, photoIds: next.photoIds, updatedAt: nextStamp() });
+  await commitStores(db, [STORE.WINES, STORE.PHOTOS], (s) => {
+    s[STORE.WINES].put(entry);
+    for (const photoId of next.remove) s[STORE.PHOTOS].delete(photoId);
+    for (const row of next.put) s[STORE.PHOTOS].put(row);
+  });
+  return { entry, ...next };
 }
 
 export async function dbGetWine(id) {
@@ -166,6 +184,13 @@ export function useWineDB() {
     return rec;
   }, []);
 
+  const changePhotos = useCallback(async (id, change) => {
+    const result = await dbChangeWinePhotos(id, change);
+    markCollectionChanged();
+    setWines((prev) => prev.map((w) => (w.id === id ? result.entry : w)));
+    return result;
+  }, []);
+
   const deleteWine = useCallback(async (id) => {
     await dbDeleteWine(id);
     markCollectionChanged();
@@ -193,6 +218,7 @@ export function useWineDB() {
     addWine,
     updateWine,
     deleteWine,
+    changePhotos,
     getWine,
   };
 }

@@ -12,8 +12,10 @@
 //
 // Inputs
 //   incoming = {
-//     wines:      [{ entry, time }],         entry from normalizeWine
-//     records:    [{ entry, full, time }],   full = cover data URL or null
+//     wines:      [{ entry, time, photos }],       entry from normalizeWine
+//     records:    [{ entry, full, time, photos }], full = cover data URL or null
+//                 photos = [{ id, full }] for entry.photoIds, or null when the
+//                 file predates extra photos
 //     tombstones: [{ collection, id, deletedAt }],
 //   }                                         time = changedAtOf(raw entry)
 //   local = {
@@ -62,6 +64,8 @@ const emptyOps = () => ({
   deleteRecords: [],
   putTombstones: [],
   deleteTombstones: [], // [collection, id]
+  putPhotos: [], // { id, full }
+  deletePhotos: [], // photo ids
 });
 
 const emptyCounts = () => ({ added: 0, updated: 0, deleted: 0, kept: 0, unchanged: 0 });
@@ -78,12 +82,32 @@ function withKeptCover(collection, item, row) {
   };
 }
 
-function put(ops, collection, item) {
+/**
+ * Extra photos (photos.js). A file without them says nothing about the phone's,
+ * as with covers. An id that neither the file nor the phone has data for is
+ * dropped.
+ */
+function withKeptPhotos(item, row) {
+  const mine = row?.photoIds ?? [];
+  const inFile = new Set((item.photos ?? []).map((p) => p.id));
+  const photoIds = item.photos
+    ? (item.entry.photoIds ?? []).filter((id) => inFile.has(id) || mine.includes(id))
+    : mine;
+  return { ...item, entry: { ...item.entry, photoIds } };
+}
+
+/** Write `item` over `row`, with the photo rows that come and go with it. */
+function put(ops, collection, item, row) {
+  const mine = row?.photoIds ?? [];
+  const next = item.entry.photoIds;
+  ops.putPhotos.push(...(item.photos ?? []).filter((p) => next.includes(p.id) && !mine.includes(p.id)));
+  ops.deletePhotos.push(...mine.filter((id) => !next.includes(id)));
   if (collection === "wine") ops.putWines.push(item.entry);
   else ops.putRecords.push({ entry: item.entry, full: item.full ?? null });
 }
 
-function remove(ops, collection, id) {
+function remove(ops, collection, id, row) {
+  ops.deletePhotos.push(...(row?.photoIds ?? []));
   (collection === "wine" ? ops.deleteWines : ops.deleteRecords).push(id);
 }
 
@@ -139,7 +163,7 @@ export function planMerge(incoming, local) {
       if (them.kind === "tomb") {
         if (row) {
           if (newer) {
-            remove(ops, collection, id);
+            remove(ops, collection, id, row);
             ops.putTombstones.push(them.tomb);
             n.deleted++;
           } else {
@@ -153,10 +177,10 @@ export function planMerge(incoming, local) {
         continue;
       }
 
-      const { item, keptCover } = withKeptCover(collection, them.item, row);
+      const { item, keptCover } = withKeptCover(collection, withKeptPhotos(them.item, row), row);
       if (!row) {
         if (newer) {
-          put(ops, collection, item);
+          put(ops, collection, item, row);
           if (tomb) ops.deleteTombstones.push([collection, id]);
           n.added++;
         } else {
@@ -165,7 +189,7 @@ export function planMerge(incoming, local) {
       } else if (sameContent(collection, item.entry, row)) {
         n.unchanged++;
       } else if (newer) {
-        put(ops, collection, item);
+        put(ops, collection, item, row);
         if (keptCover) counts.coversKept++;
         n.updated++;
       } else {
@@ -194,12 +218,12 @@ export function planRestore(incoming, local) {
 
     for (const [id, raw] of last) {
       const row = rows.get(id);
-      const { item, keptCover } = withKeptCover(collection, raw, row);
+      const { item, keptCover } = withKeptCover(collection, withKeptPhotos(raw, row), row);
       if (row && sameContent(collection, item.entry, row)) {
         n.unchanged++;
         continue;
       }
-      put(ops, collection, item);
+      put(ops, collection, item, row);
       if (tombs.has(id)) ops.deleteTombstones.push([collection, id]);
       if (keptCover) counts.coversKept++;
       if (row) n.updated++;

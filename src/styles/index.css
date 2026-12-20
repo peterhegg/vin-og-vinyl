@@ -592,6 +592,19 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .sheet:focus, .scanner:focus {
 .hero-wine img { display: block; height: 144px; width: auto; max-width: calc(100% - 32px); object-fit: contain; border-radius: 2px; }
 .hero-rec img { display: block; width: 100%; max-height: 360px; object-fit: contain; }
 
+/* Several photos: thumbnails under the large one, camera and gallery last. */
+.gallery-strip { display: flex; gap: 8px; overflow-x: auto; padding: 12px var(--gutter) 2px; scrollbar-width: none; }
+.gallery-strip li { flex: none; }
+.gallery-thumb,
+.gallery-add { width: 64px; height: 64px; border-radius: var(--thumb-radius); }
+.gallery-thumb { position: relative; display: block; padding: 0; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.gallery-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gallery-thumb[aria-pressed="true"] { border: 2px solid var(--accent); }
+.gallery-mark { position: absolute; left: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.gallery-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px dashed var(--line); background: var(--surface); color: var(--text-soft); font-size: var(--fs-small); line-height: var(--lh-small); }
+.gallery-add:disabled { opacity: 0.55; }
+.gallery-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--gutter); }
+
 .ident { padding: 16px var(--gutter) 12px; display: flex; flex-direction: column; gap: 2px; }
 .ident h1 { overflow-wrap: anywhere; }
 

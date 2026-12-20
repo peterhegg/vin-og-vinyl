@@ -433,6 +433,15 @@ Bygget etter ADR-H2 og trinn 1 av ADR-H3 i `docs/analysis/H-foto-synk.md`.
 
 ---
 
+## ADR-10: Flere bilder per vin og plate
+
+- Hovedbildet ligger der det alltid har ligget (`labelImageBase64` for vin; `covers` + miniatyr for plate).
+  Ingen migrering, og en eldre app ser fortsatt hovedbildet.
+- Øvrige bilder: eget lager `photos` (`{ id, full }`, IndexedDB v4), listet i rekkefølge som `photoIds` på
+  vinen/plata. En rad skrives aldri om; endret bilde får ny id.
+- Fila (fortsatt versjon 2) har `photos` på hver oppføring. Mangler `photoIds` i fila, beholdes telefonens bilder.
+- Grense: 10 bilder per oppføring, 800 px bredde. Importgrensen er hevet til 256 MB.
+
 ## Avvik fra `PLAN.md`
 
 Disse fire punktene overstyrer det som sto i planen. `PLAN.md` er oppdatert tilsvarende.

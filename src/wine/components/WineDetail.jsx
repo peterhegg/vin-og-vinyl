@@ -5,6 +5,7 @@ import { formatDate, formatKr, formatNumber, plural } from "../../shared/format.
 import DetailActions from "../../shared/components/DetailActions.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import Facts from "../../shared/components/Facts.jsx";
+import PhotoGallery from "../../shared/components/PhotoGallery.jsx";
 import RatingSheet from "../../shared/components/RatingSheet.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
@@ -13,7 +14,7 @@ import { WINE_STATUS, WINE_STATUS_LABEL, TASTE_FIELDS } from "../wineSchema.js";
 import { wineDot, wineTitle } from "../wineText.js";
 
 /** Full-page single-wine view. Rating, note and status are edited in sheets. */
-export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWantAgain, onSetStatus, onBack }) {
+export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWantAgain, onSetStatus, onBack, onChangePhotos }) {
   const [sheet, setSheet] = useState(null); // "rating" | "notes" | "status" | null
   const headingRef = useFocusOnMount();
   // Every write here can fail (storage full, DB blocked); say so instead of
@@ -28,11 +29,13 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
     <div className="sub">
       <TopBar onNav={onBack} />
       <div className="sub-body">
-        {wine.labelImageBase64 && (
-          <div className="hero hero-wine">
-            <img src={wine.labelImageBase64} alt={`Etikett: ${name}`} />
-          </div>
-        )}
+        <PhotoGallery
+          kind="wine"
+          name={name}
+          main={wine.labelImageBase64}
+          photoIds={wine.photoIds}
+          onChange={onChangePhotos}
+        />
 
         <div className="ident">
           <h1 className="t-title" ref={headingRef} tabIndex={-1}>
@@ -120,7 +123,7 @@ export default function WineDetail({ wine, onEdit, onDelete, onRate, onToggleWan
         text={{
           remove: "Slett vinen",
           confirmTitle: "Slette vinen?",
-          confirmBody: `«${wineTitle(wine)}» slettes for godt, med vurdering, notat og bilde. Det kan ikke angres.`,
+          confirmBody: `«${wineTitle(wine)}» slettes for godt, med vurdering, notat og bilder. Det kan ikke angres.`,
           keep: "Behold vinen",
           failed: "Klarte ikke å slette vinen. Prøv igjen.",
         }}

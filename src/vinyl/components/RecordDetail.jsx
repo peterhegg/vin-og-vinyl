@@ -5,6 +5,7 @@ import { formatDate, formatKr } from "../../shared/format.js";
 import DetailActions from "../../shared/components/DetailActions.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
 import Facts from "../../shared/components/Facts.jsx";
+import PhotoGallery from "../../shared/components/PhotoGallery.jsx";
 import RatingSheet from "../../shared/components/RatingSheet.jsx";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
@@ -24,7 +25,7 @@ import ReleaseDetails from "./ReleaseDetails.jsx";
  * Full-page single-record view. `cover` is the full-resolution image (ADR-4),
  * fetched by the screen. Rating, note and status are edited in sheets.
  */
-export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, onBack, onSetStatus, onAddDetails }) {
+export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, onBack, onSetStatus, onAddDetails, onChangePhotos }) {
   const [sheet, setSheet] = useState(null); // "rating" | "notes" | "status" | null
   const headingRef = useFocusOnMount();
   // Writes here can fail (storage full, DB blocked); say so (K-06).
@@ -51,11 +52,13 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, 
     <div className="sub">
       <TopBar onNav={onBack} />
       <div className="sub-body">
-        {hero && (
-          <div className="hero hero-rec">
-            <img src={hero} alt={`Omslag: ${recordLabel(record)}`} />
-          </div>
-        )}
+        <PhotoGallery
+          kind="rec"
+          name={recordLabel(record)}
+          main={hero}
+          photoIds={record.photoIds}
+          onChange={onChangePhotos}
+        />
 
         <div className="ident">
           <h1 className="t-title" ref={headingRef} tabIndex={-1}>
@@ -166,7 +169,7 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, 
         text={{
           remove: "Slett plata",
           confirmTitle: "Slette plata?",
-          confirmBody: `«${recordLabel(record)}» slettes for godt, med vurdering, notat og omslagsbilde. Det kan ikke angres.`,
+          confirmBody: `«${recordLabel(record)}» slettes for godt, med vurdering, notat og bilder. Det kan ikke angres.`,
           keep: "Behold plata",
           failed: "Klarte ikke å slette plata. Prøv igjen.",
         }}

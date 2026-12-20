@@ -11,6 +11,7 @@ import {
   safeIsoDate,
   changedAt,
 } from "../shared/sanitize.js";
+import { photoIdList } from "../shared/photos.js";
 
 // Re-exported so existing imports of these helpers keep working.
 export { safeExternalUrl, safeImageDataUrl };
@@ -134,6 +135,7 @@ export function createWine(partial = {}) {
 
     // Image
     labelImageBase64: safeImageDataUrl(partial.labelImageBase64),
+    photoIds: photoIdList(partial.photoIds), // the other photos (photos.js)
   };
 }
 

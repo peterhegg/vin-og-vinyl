@@ -64,6 +64,7 @@ export default function WineScreen({
       <WineDetail
         key={detailWine.id}
         wine={detailWine}
+        onChangePhotos={(change) => db.changePhotos(detailWine.id, change)}
         onBack={onBack}
         onEdit={() => onOpenForm({ initial: detailWine })}
         onDelete={async (id) => {

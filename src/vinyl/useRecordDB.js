@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
 import { makeThumbnail } from "../shared/image.js";
+import { planPhotoChange } from "../shared/photos.js";
+import { dbGetPhotos, deleteWithPhotos } from "../shared/photoStore.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
 import { nextStamp, observeRows } from "../shared/syncMeta.js";
@@ -59,13 +61,41 @@ export async function dbPutRecord(record, cover = UNCHANGED) {
 }
 
 /**
+ * Add, remove or re-order one record's photos (planPhotoChange). The main photo
+ * is the cover; its thumbnail is made before the transaction opens.
+ */
+export async function dbChangeRecordPhotos(id, change) {
+  const db = await openDB();
+  const record = await dbGetRecord(id);
+  if (!record) throw new Error("record_missing");
+  // A file may have brought a thumbnail only: that is then the main photo.
+  const main = (await dbGetCover(id)) ?? record.coverThumbBase64;
+  const extras = await dbGetPhotos(record.photoIds);
+  const next = planPhotoChange({ main, extras }, change);
+  const entry = createRecord({ ...record, photoIds: next.photoIds, updatedAt: nextStamp() });
+  if (next.mainChanged) {
+    entry.coverThumbBase64 = next.main ? safeImageDataUrl(await makeThumbnail(next.main)) : null;
+  }
+  await commitStores(db, [STORE.RECORDS, STORE.COVERS, STORE.PHOTOS], (s) => {
+    s[STORE.RECORDS].put(entry);
+    if (next.mainChanged) {
+      if (next.main) s[STORE.COVERS].put({ id, full: next.main });
+      else s[STORE.COVERS].delete(id);
+    }
+    for (const photoId of next.remove) s[STORE.PHOTOS].delete(photoId);
+    for (const row of next.put) s[STORE.PHOTOS].put(row);
+  });
+  return { entry, ...next };
+}
+
+/**
  * Record and cover go away together, in one transaction, and a tombstone stays
  * so another device learns it was deleted.
  */
 export async function dbDeleteRecord(id) {
   const db = await openDB();
-  await commitStores(db, [STORE.RECORDS, STORE.COVERS, STORE.TOMBSTONES], (s) => {
-    s[STORE.RECORDS].delete(id);
+  await commitStores(db, [STORE.RECORDS, STORE.COVERS, STORE.PHOTOS, STORE.TOMBSTONES], (s) => {
+    deleteWithPhotos(s[STORE.RECORDS], s[STORE.PHOTOS], id);
     s[STORE.COVERS].delete(id);
     s[STORE.TOMBSTONES].put(tombstone("record", id, nextStamp()));
   });
@@ -231,6 +261,14 @@ export function useRecordDB() {
   const addRecord = saveRecord;
   const updateRecord = saveRecord;
 
+  const changePhotos = useCallback(async (id, change) => {
+    const result = await dbChangeRecordPhotos(id, change);
+    markCollectionChanged();
+    if (result.mainChanged) coverCache.current.set(id, result.main);
+    setRecords((prev) => prev.map((r) => (r.id === id ? result.entry : r)));
+    return result;
+  }, []);
+
   const deleteRecord = useCallback(async (id) => {
     await dbDeleteRecord(id);
     markCollectionChanged();
@@ -268,6 +306,7 @@ export function useRecordDB() {
     updateRecord,
     saveRecord,
     deleteRecord,
+    changePhotos,
     getRecord,
     getCover,
   };

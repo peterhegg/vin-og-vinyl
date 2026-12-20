@@ -8,7 +8,7 @@
 // Internal key only, never shown to the user. Deliberately still the old name so
 // existing installs keep their data — see docs/PLAN.md.
 const DB_NAME = "vinkjeller-db";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 export const STORE = {
   WINES: "wines",
@@ -16,6 +16,7 @@ export const STORE = {
   COVERS: "covers",
   TOMBSTONES: "tombstones",
   META: "meta",
+  PHOTOS: "photos",
 };
 
 let dbPromise = null;
@@ -70,6 +71,16 @@ function createSyncStores(db) {
 }
 
 /**
+ * v3 → v4. Extra photos of wines and records, one row per photo, `{ id, full }`
+ * (see photos.js). Purely additive: the main photos stay where they were.
+ */
+function createPhotoStore(db) {
+  if (!db.objectStoreNames.contains(STORE.PHOTOS)) {
+    db.createObjectStore(STORE.PHOTOS, { keyPath: "id" });
+  }
+}
+
+/**
  * Each step is independent and guarded, so any starting version lands on the same
  * shape and re-running a step is harmless.
  */
@@ -82,6 +93,9 @@ function upgrade(db, oldVersion) {
   }
   if (oldVersion < 3) {
     createSyncStores(db);
+  }
+  if (oldVersion < 4) {
+    createPhotoStore(db);
   }
 }
 

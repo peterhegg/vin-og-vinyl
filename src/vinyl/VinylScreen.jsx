@@ -80,6 +80,11 @@ export default function VinylScreen({
         key={detailRecord.id}
         record={detailRecord}
         cover={detailCover}
+        onChangePhotos={async (change) => {
+          const result = await db.changePhotos(detailRecord.id, change);
+          if (result.mainChanged) setDetailCover(result.main);
+          return result;
+        }}
         onBack={onBack}
         onEdit={editRecord}
         onDelete={async (id) => {

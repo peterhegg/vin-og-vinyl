@@ -10,6 +10,7 @@ import { nextStamp, observeStamp } from "./syncMeta.js";
 import { createWine } from "../wine/wineSchema.js";
 import { createRecord } from "../vinyl/recordSchema.js";
 import { safeStamp } from "./sanitize.js";
+import { planPhotoChange, photoIdList, MAX_PHOTOS } from "./photos.js";
 
 // ---- Helpers: a device is three maps, and ops are applied the way commitOps does ----
 
@@ -17,18 +18,21 @@ const T = (min) => new Date(Date.UTC(2026, 11, 1, 12, min)).toISOString();
 const IMG = "data:image/jpeg;base64,AAAA";
 const IMG2 = "data:image/jpeg;base64,BBBB";
 
-function device({ wines = [], records = [], tombstones = [], covers = {} } = {}) {
+function device({ wines = [], records = [], tombstones = [], covers = {}, photos = {} } = {}) {
   const d = {
     wines: new Map(wines.map((w) => [w.id, createWine(w)])),
     records: new Map(records.map((r) => [r.id, createRecord(r)])),
     tombstones: { wine: new Map(), record: new Map() },
     covers: new Map(Object.entries(covers)),
+    photos: new Map(Object.entries(photos)),
   };
   for (const t of tombstones) d.tombstones[t.collection].set(t.id, t);
   return d;
 }
 
 function apply(d, { ops }) {
+  for (const id of ops.deletePhotos) d.photos.delete(id);
+  for (const { id, full } of ops.putPhotos) d.photos.set(id, full);
   for (const id of ops.deleteWines) d.wines.delete(id);
   for (const id of ops.deleteRecords) {
     d.records.delete(id);
@@ -45,12 +49,16 @@ function apply(d, { ops }) {
 
 /** What createBackupBlob would write for this device, as parsed JSON. */
 function exportOf(d) {
+  const withPhotos = (entry) => {
+    const photos = (entry.photoIds ?? []).map((id) => ({ id, full: d.photos.get(id) }));
+    return photos.length ? { ...entry, photos } : entry;
+  };
   return {
     app: "vin-og-vinyl",
     version: 2,
-    wines: [...d.wines.values()],
+    wines: [...d.wines.values()].map(withPhotos),
     records: [...d.records.values()].map((r) =>
-      d.covers.has(r.id) ? { ...r, coverImageBase64: d.covers.get(r.id) } : r
+      withPhotos(d.covers.has(r.id) ? { ...r, coverImageBase64: d.covers.get(r.id) } : r)
     ),
     tombstones: [...d.tombstones.wine.values(), ...d.tombstones.record.values()],
   };
@@ -299,4 +307,83 @@ test("restore: the same file twice writes nothing the second time", async () => 
   apply(a, planRestore(await incomingFrom(file), a));
   const again = planRestore(await incomingFrom(file), a);
   assert.equal(planWrites(again), false);
+});
+
+// ---- Several photos per entry ----
+
+const IMG3 = "data:image/jpeg;base64,CCCC";
+const ids = () => {
+  let n = 0;
+  return () => `new${++n}`;
+};
+const merge = async (into, from) => apply(into, planMerge(await incomingFrom(exportOf(from)), into));
+const withPhoto = (at, extra = {}) =>
+  device({ wines: [wine("1", { updatedAt: T(at), labelImageBase64: IMG, photoIds: ["p1"], ...extra })], photos: { p1: IMG2 } });
+
+test("photos: the first added photo becomes the main one, the rest are extras", () => {
+  const next = planPhotoChange({ main: null, extras: [] }, { type: "add", images: [IMG, "nope", IMG2] }, ids());
+  assert.equal(next.main, IMG);
+  assert.deepEqual(next.photoIds, ["new1"]);
+  assert.deepEqual(next.put, [{ id: "new1", full: IMG2 }]);
+});
+
+test("photos: a new main photo swaps places with the old one", () => {
+  const extras = [{ id: "a", full: IMG2 }, { id: "b", full: IMG3 }];
+  const next = planPhotoChange({ main: IMG, extras }, { type: "main", id: "a" }, ids());
+  assert.equal(next.main, IMG2);
+  assert.deepEqual(next.photoIds, ["new1", "b"]);
+  assert.deepEqual(next.put, [{ id: "new1", full: IMG }]);
+  assert.deepEqual(next.remove, ["a"]);
+});
+
+test("photos: removing the main one promotes the next, removing an extra leaves it", () => {
+  const extras = [{ id: "a", full: IMG2 }];
+  const promoted = planPhotoChange({ main: IMG, extras }, { type: "remove", id: null });
+  assert.deepEqual([promoted.main, promoted.photoIds, promoted.remove], [IMG2, [], ["a"]]);
+  const extraGone = planPhotoChange({ main: IMG, extras }, { type: "remove", id: "a" });
+  assert.deepEqual([extraGone.mainChanged, extraGone.photoIds, extraGone.remove], [false, [], ["a"]]);
+  assert.equal(planPhotoChange({ main: IMG }, { type: "remove", id: null }).main, null);
+});
+
+test("photos: an entry never passes the limit, and bad id lists are cleaned", () => {
+  const images = Array.from({ length: MAX_PHOTOS + 3 }, () => IMG);
+  assert.equal(planPhotoChange({}, { type: "add", images }).photoIds.length, MAX_PHOTOS - 1);
+  assert.deepEqual(photoIdList(["a", "a", 1, "", null, "b"]), ["a", "b"]);
+  assert.deepEqual(createWine({ name: "old" }).photoIds, []);
+});
+
+test("merge: extra photos travel to the other device, and twice is a no-op", async () => {
+  const a = withPhoto(2);
+  const b = device();
+  await merge(b, a);
+  assert.deepEqual(b.wines.get("1").photoIds, ["p1"]);
+  assert.equal(b.photos.get("p1"), IMG2);
+  assert.equal(planWrites(planMerge(await incomingFrom(exportOf(a)), b)), false);
+});
+
+test("merge: a photo removed there is removed here; deleting the entry takes them all", async () => {
+  const b = withPhoto(1);
+  await merge(b, device({ wines: [wine("1", { updatedAt: T(3), labelImageBase64: IMG, photoIds: [] })] }));
+  assert.equal(b.photos.size, 0);
+
+  const c = withPhoto(1);
+  await merge(c, device({ tombstones: [{ collection: "wine", id: "1", deletedAt: T(5) }] }));
+  assert.equal(c.photos.size + c.wines.size, 0);
+});
+
+test("merge and restore: a file from before extra photos keeps the phone's", async () => {
+  const old = { version: 2, wines: [{ id: "1", name: "Renamed", addedAt: T(0), updatedAt: T(9) }] };
+  for (const plan of [planMerge, planRestore]) {
+    const d = withPhoto(1);
+    apply(d, plan(await incomingFrom(old), d));
+    assert.equal(d.wines.get("1").name, "Renamed");
+    assert.deepEqual(d.wines.get("1").photoIds, ["p1"]);
+    assert.equal(d.photos.get("p1"), IMG2);
+  }
+});
+
+test("merge: an id without image data is not kept", async () => {
+  const d = device();
+  apply(d, planMerge(await incomingFrom({ version: 2, wines: [wine("1", { photoIds: ["gone"] })] }), d));
+  assert.deepEqual(d.wines.get("1").photoIds, []);
 });

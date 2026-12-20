@@ -343,7 +343,10 @@ export default function RecordForm({
           </div>
         </section>
 
-        <PhotoCapture label="Omslagsbilde" value={cover} onChange={changeCover} maxWidth={COVER_MAX_WIDTH} />
+        {/* A saved record has several photos, managed on its own page. */}
+        {!initial?.id && (
+          <PhotoCapture label="Omslagsbilde" value={cover} onChange={changeCover} maxWidth={COVER_MAX_WIDTH} />
+        )}
 
         <div className="form-sec">
           <button

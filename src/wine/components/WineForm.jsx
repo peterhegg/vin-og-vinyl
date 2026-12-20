@@ -263,11 +263,14 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
           </div>
         </section>
 
-        <PhotoCapture
-          label="Etikettbilde"
-          value={wine.labelImageBase64}
-          onChange={(labelImageBase64) => set({ labelImageBase64 })}
-        />
+        {/* A saved wine has several photos, managed on its own page. */}
+        {!initial?.id && (
+          <PhotoCapture
+            label="Etikettbilde"
+            value={wine.labelImageBase64}
+            onChange={(labelImageBase64) => set({ labelImageBase64 })}
+          />
+        )}
 
         <div className="form-sec">
           <button

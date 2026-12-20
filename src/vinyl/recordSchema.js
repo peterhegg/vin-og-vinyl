@@ -15,6 +15,7 @@ import {
   safeIsoDate,
   changedAt,
 } from "../shared/sanitize.js";
+import { photoIdList } from "../shared/photos.js";
 
 export const RECORD_STATUS = {
   OWNED: "owned",
@@ -191,6 +192,7 @@ export function createRecord(partial = {}) {
     discogsUrl: safeExternalUrl(partial.discogsUrl),
     barcode: safeTextOrNull(partial.barcode, 32),
     coverThumbBase64: safeImageDataUrl(partial.coverThumbBase64),
+    photoIds: photoIdList(partial.photoIds), // the other photos (photos.js)
 
     // Condition
     mediaCondition: grade(partial.mediaCondition),
