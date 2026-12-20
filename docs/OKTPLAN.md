@@ -1,6 +1,6 @@
 # Øktplan — Vin og vinyl (analyse + forbedring)
 
-**Hjerteslag (hovedøkten):** 2026-12-20 05:58
+**Hjerteslag (hovedøkten):** 2026-12-20 06:13
 **Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
 **Live:** https://peterhegg.github.io/vin-og-vinyl/
 
@@ -52,12 +52,12 @@ I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
 | F | Nytt design | `local_1356b7e8-d411-4841-b059-e606b2c9f7b7` | Fable / high | Q1-fiks | **ferdig** og publisert (`30a570e`); kontrollert live av hovedøkten |
 | G | Statistikk/oversikt | `local_014f02f1-0401-4758-b0bb-a82f1dcaa8be` | Sonnet / high | F | **ferdig** og publisert (`302d28e`); kontrollert live av hovedøkten |
 | Q2 | Sikkerhet og bug, runde 2 | `local_342fed80-b22e-431d-ab8f-848e72541dc3` | Opus / high | G | **ferdig** og publisert (`f2a6176`); røyktestet live av hovedøkten |
-| I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | **kjører** fra 2026-12-20 05:58 |
-| J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | venter på «Kjør» |
+| I | Synk uten nye nøkler: datamodell, «Slå sammen»-import, «Send til annen enhet» | `local_9aa47a0f-732c-439e-98b1-e049ad3c16e8` | Opus / xhigh | H, Q2 | **ferdig** og publisert (`4ad1e27`); røyktestet live av hovedøkten |
+| J | Sluttkontroll (inkl. runde 3) | `local_c6b2c37e-783e-4617-8f13-e884fc22f2a5` | Opus / xhigh | I | **kjører** fra 2026-12-20 06:13 |
 
 Rekkefølge: K (Q1-analyse og H samtidig) → Q1-fiks → F → G → Q2 → I → J.
 
-**Neste steg (hovedøkten):** når I er ferdig: sjekk commit, rent tre, grønn publisering, røyktest (lagring, import, send/motta), send «Kjør» til J. J tar også: «Kjeller og grafitt» i `README.md`/`docs/PLAN.md` og 4 lave funn i `docs/analysis/Q2-kvalitet.md`. Til slutt: slett cron `0ee48723` og de to planlagte vaktene.
+**Neste steg (hovedøkten):** når J er ferdig: sjekk commit, rent tre, grønn publisering, røyktest, skriv sluttstatus her, slett cron `0ee48723` og de to planlagte vaktene, og oppdater prosjektnotatet i minnet.
 
 ## Styring
 
@@ -144,3 +144,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 05:44 — Kvoten nullstilt (0 %, uke 63 %). G startet.
 - 2026-12-20 05:49 — G ferdig og kontrollert live. Q2 startet.
 - 2026-12-20 05:58 — Q2 ferdig og røyktestet live (tilbake lukker ark, appen blir). I startet.
+- 2026-12-20 06:13 — I ferdig og røyktestet live (database v2→v3, lagring, del/hent). J startet.
