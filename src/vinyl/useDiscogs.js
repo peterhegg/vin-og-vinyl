@@ -1,11 +1,19 @@
 import { useCallback, useRef, useState } from "react";
 import { proxyJson, proxyBlob } from "../shared/proxyClient.js";
 import { compressImage, COVER_MAX_WIDTH } from "../shared/image.js";
+import {
+  getDiscogsToken,
+  directSearch,
+  directBarcode,
+  directRelease,
+  directCoverUrl,
+} from "./discogsDirect.js";
 
 /**
- * Discogs lookups. The token lives in the Cloudflare Worker, never here, and the
- * proxy trims every response to a fixed field list before it reaches us — see the
- * header comment in cloudflare-worker.js.
+ * Discogs lookups. With the owner's own token saved in Settings, the phone talks to
+ * Discogs directly (see discogsDirect.js for why); without it, through the Worker,
+ * whose shared outgoing IPs often find the Discogs budget already spent. Both paths
+ * return the same fixed projection (shared/discogsProjection.js).
  *
  * Flow the UI is built around: search returns hits whose `title` is Discogs' combined
  * "Artist - Title" string, the user picks one, and `getRelease(id)` then supplies
@@ -54,26 +62,34 @@ export function hitSummary(hit) {
     .join(" · ");
 }
 
+/** Errors on the Worker path that the user's own token would avoid get a hint. */
+function withTokenHint(e) {
+  if (!getDiscogsToken() && (e.code === 429 || e.reason === "upstream_auth")) e.hint = "add_discogs_token";
+  return e;
+}
+
 export function useDiscogs() {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
-  const runSearch = useCallback(async (path, params) => {
+  const runSearch = useCallback(async (direct, path, params) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setLoading(true);
     setError(null);
     try {
-      const data = await proxyJson(path, params, ctrl.signal);
+      const data = getDiscogsToken()
+        ? await direct(ctrl.signal)
+        : await proxyJson(path, params, ctrl.signal);
       const hits = Array.isArray(data?.results) ? data.results : [];
       setResults(hits);
       return hits;
     } catch (e) {
       if (e.name === "AbortError") return [];
-      setError(e);
+      setError(withTokenHint(e));
       setResults([]);
       return [];
     } finally {
@@ -81,10 +97,13 @@ export function useDiscogs() {
     }
   }, []);
 
-  const search = useCallback((term) => runSearch("discogs/search", { q: term }), [runSearch]);
+  const search = useCallback(
+    (term) => runSearch((signal) => directSearch(term, signal), "discogs/search", { q: term }),
+    [runSearch]
+  );
 
   const lookupByBarcode = useCallback(
-    (ean) => runSearch("discogs/barcode", { ean }),
+    (ean) => runSearch((signal) => directBarcode(ean, signal), "discogs/barcode", { ean }),
     [runSearch]
   );
 
@@ -92,9 +111,11 @@ export function useDiscogs() {
   const getRelease = useCallback(async (id) => {
     setError(null);
     try {
-      return await proxyJson(`discogs/release/${encodeURIComponent(id)}`);
+      return getDiscogsToken()
+        ? await directRelease(id)
+        : await proxyJson(`discogs/release/${encodeURIComponent(id)}`);
     } catch (e) {
-      setError(e);
+      setError(withTokenHint(e));
       return null;
     }
   }, []);
@@ -105,7 +126,16 @@ export function useDiscogs() {
    */
   const getCover = useCallback(async (id) => {
     try {
-      const blob = await proxyBlob(`discogs/cover/${encodeURIComponent(id)}`);
+      let blob;
+      if (getDiscogsToken()) {
+        // The image itself still goes via the Worker: Discogs' CDN allows a browser
+        // no CORS access. That route needs no Discogs token and costs no API budget.
+        const url = await directCoverUrl(id);
+        if (!url) return null;
+        blob = await proxyBlob("discogs/image", { u: url.toString() });
+      } else {
+        blob = await proxyBlob(`discogs/cover/${encodeURIComponent(id)}`);
+      }
       return await compressImage(blob, COVER_MAX_WIDTH);
     } catch (e) {
       if (e.code === 404) return null;

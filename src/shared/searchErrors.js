@@ -12,6 +12,9 @@ export function searchErrorKind(err) {
     return "not_configured";
   }
   if (code === "network") return "network";
+  // The phone's own Discogs token (Settings), when the app talks to Discogs directly.
+  if (reason === "discogs_token_invalid") return "own_token_invalid";
+  if (reason === "discogs_blocked") return "own_token_blocked";
   // Older proxies passed the upstream's own 401 straight through, tagged
   // "upstream_error"; only "unauthorized" (or no reason) is our token gate.
   if (code === 401) return reason === "upstream_error" ? "upstream_auth" : "app_token";
@@ -23,6 +26,14 @@ export function searchErrorKind(err) {
 }
 
 export function searchErrorText(err, service) {
+  const text = baseText(err, service);
+  if (text && err?.hint === "add_discogs_token") {
+    return `${text} Tips: legg inn ditt eget Discogs-token under Innstillinger, så søker telefonen direkte og slipper køen.`;
+  }
+  return text;
+}
+
+function baseText(err, service) {
   switch (searchErrorKind(err)) {
     case null:
       return null;
@@ -36,6 +47,10 @@ export function searchErrorText(err, service) {
       return `${service} godtar ikke nøkkelen søketjenesten bruker. Søket virker ikke før nøkkelen er byttet — legg til manuelt så lenge.`;
     case "rate_limited":
       return `${service} tar ikke imot flere søk akkurat nå. Vent et minutt og prøv igjen, eller legg til manuelt.`;
+    case "own_token_invalid":
+      return `${service} godtar ikke tokenet som er lagt inn under Innstillinger. Lag et nytt token og legg det inn på nytt.`;
+    case "own_token_blocked":
+      return `${service} avviste søket. Er tokenet under Innstillinger fortsatt gyldig? Har du søkt mye, vent et minutt og prøv igjen.`;
     case "barcode_unsupported":
       return `${service} har ikke strekkodesøk. Søk på navnet, eller legg til manuelt.`;
     case "timeout":

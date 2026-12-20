@@ -1,5 +1,7 @@
-// Every call to the Cloudflare Worker proxy goes through here. Neither the
-// Vinmonopolet key nor the Discogs token exists in the client — the proxy holds both.
+// Every call to the Cloudflare Worker proxy goes through here. The Vinmonopolet key
+// and the Worker's Discogs token stay in the Worker. (A user may also save their own
+// Discogs token on the phone; that one only ever goes to api.discogs.com — see
+// vinyl/discogsDirect.js.)
 
 import { PROXY_URL, APP_TOKEN } from "../constants.js";
 

@@ -17,11 +17,12 @@
  *   GET /discogs/barcode?ean=<ean>  → Discogs barcode search    → { results: [...] }
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
  *   GET /discogs/cover/<id>         → the release's cover art as image bytes
+ *   GET /discogs/image?u=<url>      → one image from Discogs' CDN (allowlisted hosts only)
  *
  * Security notes for the Discogs routes:
- *   - The client never supplies a URL. It supplies a release id, and every upstream
- *     URL is built here from validated digits. No code path fetches a client-controlled
- *     address, so the proxy cannot be turned into an open relay.
+ *   - API URLs are built here from validated input. The one client-supplied URL,
+ *     /discogs/image, must be https on an allowlisted Discogs image host, carries no
+ *     token, and refuses redirects, so the proxy cannot be turned into an open relay.
  *   - Cover art is fetched from the image URL that *Discogs itself* returned, and only
  *     after the host is checked against an allowlist, the scheme is https and redirects
  *     are refused — two independent controls, in case Discogs ever serves a URL off
@@ -33,11 +34,10 @@
  *     drops from ~150 kB to ~1 kB.
  */
 
+import { isEan, projectRelease, projectSearchHit, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
+
 const VINMONOPOLET_UPSTREAM = "https://apis.vinmonopolet.no/products/v0/details-normal";
 const DISCOGS_API = "https://api.discogs.com";
-
-// Discogs serves all release imagery from these hosts.
-const DISCOGS_IMAGE_HOSTS = new Set(["i.discogs.com", "img.discogs.com", "st.discogs.com"]);
 
 // Discogs rejects requests without a descriptive User-Agent.
 const USER_AGENT = "VinOgVinyl/1.0 (+https://github.com/peterhegg/vin-og-vinyl)";
@@ -87,8 +87,6 @@ function json(body, status, cors, extra = {}) {
 
 // ---------------------------------------------------------------- input validation
 
-// Release ids are constrained to digits by the route patterns further down.
-const isEan = (v) => /^\d{8,14}$/.test(v);
 
 /** Free-text query: trimmed, length-capped, no control characters. */
 function cleanQuery(raw) {
@@ -124,89 +122,6 @@ function discogsFetch(path, env) {
     },
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
-}
-
-const dedupe = (list) => [...new Set(list.filter((v) => typeof v === "string" && v.trim()))];
-
-/** Discogs disambiguates duplicate artist names with a trailing "(2)". */
-const cleanName = (name) => (name || "").replace(/\s*\(\d+\)\s*$/, "").trim();
-
-/** "Talk Talk", or "Ella Fitzgerald & Louis Armstrong" when Discogs supplies join words. */
-function joinArtists(artists) {
-  if (!Array.isArray(artists)) return "";
-  let out = "";
-  artists.forEach((a, i) => {
-    out += cleanName(a?.anv || a?.name);
-    const join = (a?.join || "").trim();
-    if (i < artists.length - 1) out += join ? ` ${join} ` : ", ";
-  });
-  return out.trim().replace(/[,\s]+$/, "");
-}
-
-/** Turn Discogs' nested format objects into flat labels a person would write down. */
-function releaseFormats(formats) {
-  const out = [];
-  for (const f of formats || []) {
-    const descriptions = Array.isArray(f?.descriptions) ? f.descriptions : [];
-    const countable = descriptions.find((d) => /^(LP|EP|Single|12"|10"|7")$/i.test(d)) || f?.name;
-    const qty = parseInt(f?.qty, 10);
-    if (countable) out.push(Number.isFinite(qty) && qty > 1 ? `${qty}x${countable}` : countable);
-    for (const d of descriptions) if (d !== countable) out.push(d);
-    if (f?.text) out.push(f.text);
-  }
-  return dedupe(out).slice(0, 12);
-}
-
-function firstBarcode(identifiers) {
-  if (!Array.isArray(identifiers)) return null;
-  for (const i of identifiers) {
-    if (String(i?.type || "").toLowerCase() !== "barcode") continue;
-    const digits = String(i?.value || "").replace(/\D/g, "");
-    if (isEan(digits)) return digits;
-  }
-  return null;
-}
-
-const asYear = (v) => {
-  const n = parseInt(v, 10);
-  return Number.isFinite(n) && n >= 1880 && n <= 2100 ? n : null;
-};
-
-/** Fixed projection of one release. Everything the client sees comes from this list. */
-function projectRelease(r) {
-  const label = Array.isArray(r?.labels) ? r.labels[0] : null;
-  return {
-    id: Number(r?.id) || null,
-    masterId: Number(r?.master_id) || null,
-    artist: joinArtists(r?.artists),
-    title: typeof r?.title === "string" ? r.title.trim() : "",
-    year: asYear(r?.year),
-    country: typeof r?.country === "string" ? r.country : "",
-    label: cleanName(label?.name),
-    catalogNumber: typeof label?.catno === "string" && label.catno !== "none" ? label.catno : "",
-    formats: releaseFormats(r?.formats),
-    genres: dedupe(r?.genres || []).slice(0, 8),
-    styles: dedupe(r?.styles || []).slice(0, 8),
-    barcode: firstBarcode(r?.identifiers),
-    hasImage: Array.isArray(r?.images) && r.images.length > 0,
-  };
-}
-
-/** Search hits have a flatter shape than releases; project them onto their own list. */
-function projectSearchHit(h) {
-  return {
-    id: Number(h?.id) || null,
-    masterId: Number(h?.master_id) || null,
-    // Discogs returns search titles as "Artist - Title". The client splits it only for
-    // display and reads the clean fields from the release lookup that follows.
-    title: typeof h?.title === "string" ? h.title.trim() : "",
-    year: asYear(h?.year),
-    country: typeof h?.country === "string" ? h.country : "",
-    label: Array.isArray(h?.label) ? cleanName(h.label[0]) : "",
-    catalogNumber: typeof h?.catno === "string" && h.catno !== "none" ? h.catno : "",
-    formats: dedupe(h?.format || []).slice(0, 8),
-    hasImage: Boolean(h?.cover_image),
-  };
 }
 
 /**
@@ -257,25 +172,16 @@ async function fetchCover(id, env, cors) {
     return upstreamFailure(meta, cors);
   }
 
-  const release = await meta.json();
-  const images = Array.isArray(release?.images) ? release.images : [];
-  const chosen = images.find((i) => i?.type === "primary") || images[0];
-  const rawUri = chosen?.uri;
-  if (typeof rawUri !== "string" || !rawUri) return json({ error: "no_cover" }, 404, cors);
+  const target = coverImageUrl(await meta.json());
+  if (!target) return json({ error: "no_cover" }, 404, cors);
+  return fetchImage(target, cors);
+}
 
-  let target;
-  try {
-    target = new URL(rawUri);
-  } catch {
-    return json({ error: "no_cover" }, 404, cors);
-  }
-  if (target.protocol !== "https:" || !DISCOGS_IMAGE_HOSTS.has(target.hostname)) {
-    return json({ error: "cover_host_rejected" }, 502, cors);
-  }
-  if (target.username || target.password) {
-    return json({ error: "cover_host_rejected" }, 502, cors);
-  }
-
+/**
+ * Stream one image off Discogs' CDN. `target` has already passed safeImageUrl():
+ * https, an allowlisted Discogs image host, no credentials.
+ */
+async function fetchImage(target, cors) {
   // No Discogs token here: the CDN does not need it, and it must not travel further
   // than api.discogs.com.
   const img = await fetch(target.toString(), {
@@ -343,6 +249,7 @@ function matchRoute(pathname) {
   if (prev === "discogs") {
     if (last === "search") return { name: "discogs_search" };
     if (last === "barcode") return { name: "discogs_barcode" };
+    if (last === "image") return { name: "discogs_image" };
     return null;
   }
   if (prev2 === "discogs" && /^\d{1,12}$/.test(last)) {
@@ -384,7 +291,8 @@ export default {
     if (!route) return json({ error: "not_found" }, 404, cors);
 
     const isDiscogs = route.name.startsWith("discogs_");
-    if (isDiscogs && !env.DISCOGS_TOKEN) {
+    // The image route only touches the CDN, which needs no token.
+    if (isDiscogs && route.name !== "discogs_image" && !env.DISCOGS_TOKEN) {
       return json({ error: "discogs_not_configured" }, 503, cors);
     }
     // Without this check the header went out as the string "undefined" and the
@@ -393,7 +301,7 @@ export default {
       return json({ error: "vinmonopolet_not_configured" }, 503, cors);
     }
 
-    const bucket = route.name === "discogs_cover" ? "img" : "api";
+    const bucket = route.name === "discogs_cover" || route.name === "discogs_image" ? "img" : "api";
     if (await overRateLimit(env, ip, bucket)) return json({ error: "rate_limited" }, 429, cors);
 
     // The cache is consulted only after the token check above, so it can never hand
@@ -498,6 +406,17 @@ export default {
 
         case "discogs_cover": {
           const res = await fetchCover(route.param, env, cors);
+          return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
+        }
+
+        case "discogs_image": {
+          // Used when the app talks to Discogs itself with the owner's token: it has
+          // the image URL from the release already, but Discogs' CDN gives a browser
+          // no CORS access. Only https URLs on Discogs' own image hosts pass, so this
+          // is not an open relay.
+          const target = safeImageUrl(url.searchParams.get("u"));
+          if (!target) return json({ error: "cover_host_rejected" }, 400, cors);
+          const res = await fetchImage(target, cors);
           return res.status === 200 ? store(res, CACHE_SECONDS.cover) : res;
         }
 

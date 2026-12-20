@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import ScreenTitle from "./ScreenTitle.jsx";
 import ExportImport from "./ExportImport.jsx";
 import StorageStatus from "./StorageStatus.jsx";
+import DiscogsTokenSettings from "./DiscogsTokenSettings.jsx";
 
 /**
  * Collection-agnostic settings: one backup file for both wines and records.
@@ -19,6 +20,8 @@ export default function SettingsScreen({ wineDB, recordDB }) {
       <ScreenTitle>Innstillinger</ScreenTitle>
       <div className="stack">
         <StorageStatus />
+        <hr className="divider" />
+        <DiscogsTokenSettings />
         <hr className="divider" />
         <ExportImport wines={wineDB.wines} records={recordDB.records} onImported={reload} />
       </div>

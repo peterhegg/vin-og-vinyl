@@ -10,7 +10,7 @@
       it bought nothing but a console warning on every load. There is no session
       and no server-side action here that framing the page could abuse.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' %VITE_PROXY_URL%; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' %VITE_PROXY_URL% https://api.discogs.com; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';" />
     <meta name="theme-color" content="#6B2737" />
     <title>Vin og vinyl</title>
     <link rel="icon" type="image/png" href="/vin-og-vinyl/icons/favicon.png" />
