@@ -13,7 +13,9 @@ import { filterVersions } from "../versionFilter.js";
 import PressingSheet from "./PressingSheet.jsx";
 import PhotoPicker, { preparePhoto, photoData } from "./PhotoPicker.jsx";
 import { proxyConfigured, proxyJson, proxyPost } from "../../shared/proxyClient.js";
-import { readBarcode, readName, fieldsFromPhoto, photoErrorText } from "../photoFacts.js";
+import { compressImage, COVER_MAX_WIDTH } from "../../shared/image.js";
+import DiscogsTokenSettings from "../../shared/components/DiscogsTokenSettings.jsx";
+import { readBarcode, readName, fieldsFromPhoto, fillFromPhoto, photoErrorText } from "../photoFacts.js";
 
 const MAX_LOCAL = 5;
 
@@ -66,6 +68,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   // What was read off the photos, and the state of that lookup.
   const [seen, setSeen] = useState(add?.seen ?? null);
   const [photo, setPhoto] = useState({ available: false, busy: false, error: null });
+  // The photos that were read, as data URLs: the front of the sleeve can be the cover.
+  const [photoUrls, setPhotoUrls] = useState([]);
 
   // The Worker says whether it has a key for reading photos.
   useEffect(() => {
@@ -84,7 +88,14 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
 
   const forgetPhoto = () => {
     setSeen(null);
+    setPhotoUrls([]);
     onRemember({ seen: null });
+  };
+
+  /** The photo of the front of the sleeve, sized like a Discogs cover, or null. */
+  const photoCover = async () => {
+    const url = seen?.frontCover ? photoUrls[seen.frontCover - 1] : null;
+    return url ? compressImage(url, COVER_MAX_WIDTH).catch(() => null) : null;
   };
 
   const scannedEan = lookup?.kind === "scan" ? lookup.ean : null;
@@ -128,55 +139,83 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   };
 
   // Own records first; only an unknown code costs a Discogs lookup.
+  // Resolves to "owned", the Discogs hits, or null when Discogs refused.
   const handleBarcode = async (code) => {
     setNotFound(false);
     closeLists();
     clear();
     setEan(code);
     setLookup({ kind: "scan", ean: code });
-    if (recordsByBarcode(records, code).length) return true;
+    if (recordsByBarcode(records, code).length) return "owned";
     const hits = await lookupByBarcode(code);
-    if (!hits.length) setNotFound(true);
-    return hits.length > 0;
+    if (!hits?.length) setNotFound(true);
+    return hits;
   };
 
-  // Reads the photos, then tries the most exact lookup first: barcode, catalog
-  // number, name. Each shows its hits the same way as when typed.
-  const identify = async (images) => {
-    setPhoto((p) => ({ ...p, busy: true, error: null }));
-    try {
-      const { record } = await proxyPost("vision/record", { images });
-      if (!record?.isRecord) {
-        setPhoto((p) => ({ ...p, error: "Fant ingen plate på bildene." }));
+  // The most exact lookup first: barcode, catalog number, name. A barcode or
+  // catalog number hit is the pressing itself, so it opens at once, ready to
+  // pick. Stops when Discogs refuses: the next try would be refused too.
+  const findOnDiscogs = async (record, photoCode) => {
+    const code = readBarcode(record) || photoCode;
+    if (code) {
+      onRemember({ ean: code, term: null });
+      const found = await handleBarcode(code);
+      if (found === "owned" || found === null) return;
+      if (found.length) {
+        open(found[0]);
         return;
       }
-      setSeen(record);
-      onRemember({ seen: record });
-      setRound((n) => n + 1);
-      const code = readBarcode(record);
-      if (code) {
-        onRemember({ ean: code, term: null });
-        if (await handleBarcode(code)) return;
-      }
-      const tries = [
-        ["catno", record.catalogNumber],
-        ["name", readName(record)],
-      ];
-      for (const [kind, value] of tries) {
-        if (!value) continue;
-        setBy(kind);
-        setTerm(value);
-        onRemember({ by: kind, term: value });
-        closeLists();
-        setNotFound(false);
-        setLookup({ kind: "text", term: value });
-        if ((await search(value, kind)).length) return;
-      }
-    } catch (e) {
-      setPhoto((p) => ({ ...p, error: photoErrorText(e) }));
-    } finally {
-      setPhoto((p) => ({ ...p, busy: false }));
     }
+    const tries = [
+      ["catno", record.catalogNumber],
+      ["name", readName(record)],
+    ];
+    for (const [kind, value] of tries) {
+      if (!value) continue;
+      setBy(kind);
+      setTerm(value);
+      onRemember({ by: kind, term: value });
+      closeLists();
+      setNotFound(false);
+      setLookup({ kind: "text", term: value });
+      const hits = await search(value, kind);
+      if (hits === null) return;
+      if (hits.length) {
+        if (kind === "catno" || hits.length === 1) open(hits[0]);
+        return;
+      }
+    }
+  };
+
+  // Reads the photos (data URLs), then looks the record up on Discogs.
+  // `photoCode` is a barcode the scanner already found in the photo.
+  const identify = async (urls, photoCode = null) => {
+    setPhoto((p) => ({ ...p, busy: true, error: null }));
+    let record;
+    try {
+      ({ record } = await proxyPost("vision/record", { images: urls.map(photoData) }));
+    } catch (e) {
+      setPhoto((p) => ({ ...p, busy: false, error: photoErrorText(e) }));
+      return;
+    }
+    setPhoto((p) => ({ ...p, busy: false }));
+    if (!record?.isRecord) {
+      setPhoto((p) => ({ ...p, error: "Fant ingen plate på bildene." }));
+      return;
+    }
+    setSeen(record);
+    setPhotoUrls(urls);
+    onRemember({ seen: record });
+    setRound((n) => n + 1);
+    await findOnDiscogs(record, photoCode);
+  };
+
+  // After the token is saved: the same lookup again, now straight to Discogs.
+  const retryDiscogs = () => {
+    clear();
+    if (seen) findOnDiscogs(seen, ean);
+    else if (lookup?.kind === "scan") handleBarcode(lookup.ean);
+    else if (lookup?.kind === "text") searchText(lookup.term);
   };
 
   const removeEan = () => {
@@ -223,8 +262,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       // may not be the one on this copy (K-02).
       const code = scannedEan || carriedEan;
       if (code) mapped.barcode = code;
-      const cover = hit.hasImage ? await getCover(hit.id).catch(() => null) : null;
-      onSelect({ record: mapped, cover });
+      const cover = (hit.hasImage ? await getCover(hit.id).catch(() => null) : null) || (await photoCover());
+      onSelect({ record: fillFromPhoto(mapped, seen), cover });
     } finally {
       setPicking(false);
     }
@@ -266,18 +305,30 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     return [];
   }, [records, lookup]);
 
-  // A photo taken in the scanner that had no barcode in it.
-  const identifyCover = async (file) => {
+  // A photo taken in the scanner, with the barcode the scanner found in it, if any.
+  const identifyCover = async (file, hit) => {
     forgetPhoto();
+    const code = hit?.code ?? null;
+    // A copy the user already has needs no paid lookup.
+    if (code && recordsByBarcode(records, code).length) {
+      onRemember({ ean: code, term: null });
+      handleBarcode(code);
+      return;
+    }
     setPhoto((p) => ({ ...p, busy: true, error: null }));
-    let data;
+    let url;
     try {
-      data = photoData(await preparePhoto(file));
+      url = await preparePhoto(file);
     } catch {
       setPhoto((p) => ({ ...p, busy: false, error: "Klarte ikke å åpne bildet." }));
       return;
     }
-    identify([data]);
+    identify([url], code);
+  };
+
+  // Everything read off the photos, and the front of the sleeve as the cover.
+  const enterFromPhoto = async () => {
+    onSelect({ record: manualInitial(), cover: await photoCover() });
   };
 
   // "Do I have this?" straight from the photo, also when Discogs finds nothing.
@@ -286,6 +337,17 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     const listed = new Set(local.map((r) => r.id));
     return recordsOfAlbum(records, { artist: seen.artist, title: seen.title }).filter((r) => !listed.has(r.id));
   }, [records, seen, local]);
+
+  const seenFacts = seen
+    ? [
+        seen.catalogNumber,
+        seen.label,
+        seen.year || (seen.originalYear && `først utgitt ${seen.originalYear}`),
+        seen.format,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   // Manual entry keeps what the user already typed or scanned (B-design tiltak 6).
   const manualInitial = () => {
@@ -360,19 +422,19 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
         </p>
       )}
 
-      {online && photo.available && (
-        <PhotoPicker key={round} compact={Boolean(seen)} busy={photo.busy} error={photo.error} onIdentify={identify} />
+      {online && photo.available && !seen && (
+        <PhotoPicker key={round} busy={photo.busy} error={photo.error} onIdentify={identify} />
       )}
 
       {seen && (
         <div ref={seenRef} className="pad pad-top stack-xs" aria-live="polite">
           <p className="t-meta">
             Fra bildet: <strong>{[seen.artist, seen.title].filter(Boolean).join(" – ") || "ukjent plate"}</strong>
-            {seen.catalogNumber && ` · ${seen.catalogNumber}`}
           </p>
+          {seenFacts && <p className="t-small soft">{seenFacts}</p>}
           {seen.clues && <p className="hint">{seen.clues}</p>}
-          <button type="button" className="btn btn-secondary btn-block" onClick={() => onManual(manualInitial())}>
-            Legg inn selv med dette
+          <button type="button" className="btn btn-secondary btn-block" onClick={enterFromPhoto}>
+            Legg inn med det som ble lest
           </button>
         </div>
       )}
@@ -393,7 +455,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
                 : "Ingen av platene dine har denne koden."}
           </p>
         )}
-        {error && <p className="error-text">{searchErrorText(error, "Discogs")}</p>}
+        {error && <p className="error-text">{searchErrorText(error, "Discogs", { tip: false })}</p>}
         {loading && <p className="hint">Søker…</p>}
         {lookup?.kind === "text" && !loading && !error && !results.length && (
           <p className="hint">
@@ -407,7 +469,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
             Discogs fant ingen plate med den strekkoden. Strekkoden følger med inn i skjemaet.
           </p>
         )}
-        {unknownCode && (
+        {unknownCode && !seen && (
           <>
             <p className="hint">
               Kjenner du plata, søk på artist eller tittel over. Da lagres strekkoden på plata du velger.
@@ -418,6 +480,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
           </>
         )}
       </div>
+
+      {online && error?.hint === "add_discogs_token" && <DiscogsTokenSettings inline onSaved={retryDiscogs} />}
 
       {carriedEan && !scannedEan && <CarriedBarcode ean={carriedEan} item="plata" onRemove={removeEan} />}
 
@@ -505,6 +569,10 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
             </ul>
           </section>
         )
+      )}
+
+      {online && photo.available && seen && (
+        <PhotoPicker key={round} compact busy={photo.busy} error={photo.error} onIdentify={identify} />
       )}
 
       {preview && (

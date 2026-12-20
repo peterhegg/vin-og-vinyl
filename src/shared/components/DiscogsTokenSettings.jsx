@@ -13,7 +13,7 @@ const read = () => ({ hasToken: Boolean(getDiscogsToken()), user: getDiscogsUser
  * The owner's own Discogs token, kept on this phone only. With it, vinyl search
  * goes straight to Discogs and gets the phone's own request budget.
  */
-export default function DiscogsTokenSettings() {
+export default function DiscogsTokenSettings({ inline = false, onSaved }) {
   const [state, setState] = useState(read);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,7 @@ export default function DiscogsTokenSettings() {
       const username = await verifyDiscogsToken(token);
       saveDiscogsToken(token, username);
       setDraft("");
+      onSaved?.();
     } catch (err) {
       setError(
         err.code === "network"
@@ -48,9 +49,9 @@ export default function DiscogsTokenSettings() {
   }
 
   return (
-    <section className="sec sec-divided stack-md" aria-labelledby="discogs-title">
+    <section className={inline ? "pad stack-md" : "sec sec-divided stack-md"} aria-labelledby="discogs-title">
       <h2 id="discogs-title" className="t-name">
-        Discogs-søk
+        {inline ? "Legg inn ditt Discogs-token" : "Discogs-søk"}
       </h2>
       {state.hasToken ? (
         <>
@@ -79,8 +80,8 @@ export default function DiscogsTokenSettings() {
             </p>
           )}
           <p className="hint">
-            Vinylsøket deler kø med mange andre og blir ofte avvist. Med ditt eget token
-            søker telefonen direkte. Lag et under{" "}
+            Uten eget token går søket via en tjeneste som deler Discogs-kvoten med mange andre, og
+            blir avvist. Med ditt eget token søker telefonen direkte. Lag et under{" "}
             <a
               className="link"
               href="https://www.discogs.com/settings/developers"

@@ -5,12 +5,39 @@ import { validateProductCode } from "../shared/barcode/ean.js";
 /** The barcode read off a photo, or null: a misread digit fails the check digit. */
 export const readBarcode = (seen) => validateProductCode(seen?.barcode)?.code ?? null;
 
-/** The name to search for: "artist title". */
-export const readName = (seen) => [seen?.artist, seen?.title].filter(Boolean).join(" ");
+/**
+ * The name to search for: "artist title", without the bracketed additions that
+ * Discogs titles often leave out ("(Original Motion Picture Soundtrack)").
+ */
+export const readName = (seen) =>
+  [seen?.artist, seen?.title]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s*[([][^)\]]*[)\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const asYear = (value) => Number(/^(18[89]\d|19\d\d|20\d\d)$/.exec(String(value ?? "").trim())?.[0]) || null;
+
+/** "2xLP, Gatefold" → ["2xLP", "Gatefold"]. */
+const formatList = (value) =>
+  String(value ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+
+/** What the photo adds to a Discogs pressing: only fields Discogs leaves empty. */
+export function fillFromPhoto(record, seen) {
+  if (!seen) return record;
+  const out = { ...record };
+  if (!out.originalYear) out.originalYear = asYear(seen.originalYear);
+  if (!out.formats?.length) out.formats = formatList(seen.format);
+  return out;
+}
 
 /** What was read, as fields for the form when the record is entered by hand. */
 export function fieldsFromPhoto(seen) {
-  const year = Number(/^(19|20)\d{2}$/.exec(seen?.year ?? "")?.[0]);
   return Object.fromEntries(
     Object.entries({
       artist: seen?.artist,
@@ -18,9 +45,11 @@ export function fieldsFromPhoto(seen) {
       catalogNumber: seen?.catalogNumber,
       label: seen?.label,
       country: seen?.country,
-      releaseYear: year || null,
+      releaseYear: asYear(seen?.year),
+      originalYear: asYear(seen?.originalYear),
+      formats: formatList(seen?.format),
       barcode: readBarcode(seen),
-    }).filter(([, value]) => value)
+    }).filter(([, value]) => (Array.isArray(value) ? value.length : value))
   );
 }
 

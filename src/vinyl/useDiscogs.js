@@ -116,7 +116,8 @@ export function useDiscogs() {
       if (e.name === "AbortError") return [];
       setError(withTokenHint(e));
       setResults([]);
-      return [];
+      // Not [], so a caller can tell "Discogs said no" from "Discogs found nothing".
+      return null;
     } finally {
       if (abortRef.current === ctrl) setLoading(false);
     }

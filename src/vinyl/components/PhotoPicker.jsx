@@ -10,7 +10,7 @@ const QUALITY = 0.85;
 export const preparePhoto = (file) => compressImage(file, MAX_SIDE, QUALITY, MAX_SIDE);
 export const photoData = (dataUrl) => dataUrl.slice(dataUrl.indexOf(",") + 1);
 
-/** One to three photos of a record, handed to `onIdentify` as base64 JPEG. */
+/** One to three photos of a record, handed to `onIdentify` as JPEG data URLs. */
 export default function PhotoPicker({ compact, busy, error, onIdentify }) {
   const [photos, setPhotos] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -66,7 +66,7 @@ export default function PhotoPicker({ compact, busy, error, onIdentify }) {
             type="button"
             className="btn btn-primary btn-block"
             disabled={busy}
-            onClick={() => onIdentify(photos.map(photoData))}
+            onClick={() => onIdentify(photos)}
           >
             {busy ? "Leser bildene…" : "Finn plata"}
           </button>

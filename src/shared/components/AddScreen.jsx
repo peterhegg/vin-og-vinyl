@@ -73,10 +73,10 @@ export default function AddScreen({
   // The answer shows in the search view; the mode used next time is not changed.
   const scannerCover = cover && {
     ...cover,
-    onPhoto: (file) => {
+    onPhoto: (file, hit) => {
       setScan(null);
       onRemember({ mode: ADD_MODE.SEARCH });
-      cover.onPhoto(file);
+      cover.onPhoto(file, hit);
     },
   };
 

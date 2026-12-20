@@ -25,9 +25,9 @@ export function searchErrorKind(err) {
   return "other";
 }
 
-export function searchErrorText(err, service) {
+export function searchErrorText(err, service, { tip = true } = {}) {
   const text = baseText(err, service);
-  if (text && err?.hint === "add_discogs_token") {
+  if (text && tip && err?.hint === "add_discogs_token") {
     return `${text} Tips: legg inn ditt eget Discogs-token under Mer, så søker telefonen direkte mot Discogs.`;
   }
   return text;

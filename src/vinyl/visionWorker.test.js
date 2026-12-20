@@ -38,6 +38,9 @@ const found = {
   label: "",
   country: "",
   year: "",
+  originalYear: "2001",
+  format: "2xLP, Gatefold",
+  frontCover: 1,
   clues: "",
 };
 

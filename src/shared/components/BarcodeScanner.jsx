@@ -6,6 +6,8 @@ import Icon from "./Icon.jsx";
 import IconButton from "./IconButton.jsx";
 
 const HELP_AFTER_MS = 8000;
+// A photo is searched for a barcode this long before it is handed on without one.
+const PHOTO_DECODE_MS = 4000;
 
 const ERROR_TEXT = {
   permission:
@@ -38,8 +40,9 @@ const zoomSteps = (cap) =>
  * leaving the screen underneath. `modes` is an optional row shown above the
  * diagnostics link, used by the add screen for its mode switch.
  *
- * With `cover: { label, hint, onPhoto(file) }`, a photo with no barcode in it is
- * not a dead end: the file is handed on to whoever can read it another way.
+ * With `cover: { label, hint, onPhoto(file, hit) }`, the photo button reads the
+ * whole record instead: the file is handed on, with the barcode in it if one was
+ * found here, to whoever can read the rest.
  */
 export default function BarcodeScanner({
   onDetected,
@@ -145,32 +148,39 @@ export default function BarcodeScanner({
     };
   }, []);
 
-  const handOn = (file) => {
+  const handOn = async (file) => {
+    if (doneRef.current) return;
+    setBusyPhoto(true);
+    setMessage("Leser bildet…");
+    // Free and exact when it works; the photo goes on whatever happens here.
+    const hit = await Promise.race([
+      scanner.decodeImage(file).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), PHOTO_DECODE_MS)),
+    ]);
     if (doneRef.current) return;
     doneRef.current = true;
-    cover.onPhoto(file);
+    cover.onPhoto(file, hit);
   };
 
   const onPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (cover) {
+      handOn(file);
+      return;
+    }
     setBusyPhoto(true);
     setMessage("Leser bildet…");
     try {
       const hit = await scanner.decodeImage(file);
       if (hit) finish(hit, "photo");
-      else if (cover) handOn(file);
       else {
         setMessage(
           "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn. Du kan også skrive tallene."
         );
       }
     } catch (err) {
-      if (cover && err?.message === "no_decoder") {
-        handOn(file);
-        return;
-      }
       setMessage(
         err?.message === "no_decoder"
           ? "Strekkodeleseren startet ikke. Skriv tallene i stedet."
