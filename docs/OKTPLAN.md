@@ -1,0 +1,80 @@
+# Øktplan — Vin og vinyl (analyse + forbedring)
+
+**Hjerteslag (hovedøkten):** 2026-12-20 01:15
+**Appmappe:** `/Users/peterhegg/Documents/Jobb/Apper/Vin og vinyl`
+**Live:** https://peterhegg.github.io/vin-og-vinyl/
+
+Levende dokument. Hovedøkten oppdaterer status, hjerteslag og endringslogg. Planen følges; endringer logges nederst.
+
+## Dine valg (2026-12-20)
+
+| Tema | Valg |
+|---|---|
+| Omfang | Analyse **og** fikse |
+| Publisering | Push til `main` (live) etter grønn bygg/test, uten å spørre |
+| Mål | Rask registrering, oversikt, oppslag i butikk, vurdering/notater |
+| Enhet | Android (PWA) |
+| Søket som feiler | Claude feilsøker og deployer; brukeren skriver selv inn nøkler |
+| Nøkler | Har dem, ikke lagt inn |
+| Design | Ny visuell identitet; HTML-mockups før koding; vis bredde (mørk, lys, fargerik) |
+| Irritasjon | Lite brukt ennå |
+| Nye funksjoner | Foto-registrering, statistikk/oversikt, synk mellom enheter |
+| Språk | Norsk UI, engelsk kode/kommentarer |
+| Kvote | Maks kvalitet |
+| Samtidige økter | 2 |
+| Omstart ved grense | Timer i hovedøkten + planlagt oppgave som reserve |
+| Leveranse | Markdown i prosjektet + privat nettside |
+
+I tillegg: jobb automatisk, spør bare ved noe veldig alvorlig.
+
+## Funn fra kartleggingen
+
+1. Både vin- og vinylsøk feiler på live-appen. `vin-og-vinyl-proxy` er deployet (svarer 401 uten token), årsak ukjent.
+2. Vin-kort viser ikke at en vin står på ønskelista (vinylkort gjør).
+3. Søk og filtre tar ca. 35–40 % av mobilskjermen før lista starter.
+4. Emoji (📷, 🖼️) står igjen selv om appen ellers bruker egne SVG-ikoner.
+5. Vinsøk gir bare navn (begrensning i Vinmonopolets API) — bremser «rask registrering».
+6. Lange skjema (ca. to skjermhøyder).
+7. Ingen statistikk, foto-gjenkjenning eller synk.
+
+## Økter
+
+Maks 2 samtidig. Bare **én** økt skriver app-kode om gangen. Alle jobber i samme mappe og committer kun egne filer.
+
+| ID | Oppgave | Modell / effort | Skills | Venter på | Leverer | Status |
+|---|---|---|---|---|---|---|
+| A | Analyse: funksjoner, mål, kode, feil | Opus 5.5 / high | `bugreview`, `engineering:tech-debt` | — | `docs/analysis/A-funksjoner.md` | ikke startet |
+| B | Analyse: design, farger, brukervennlighet | Fable 5.2 / high | `design:design-critique`, `design:accessibility-review`, `design:ux-copy` | — | `docs/analysis/B-design.md` | ikke startet |
+| C | Feilsøk søket, fiks og deploy Worker | Opus 5.5 / high | `engineering:debug`, `engineering:deploy-checklist` | A | Fungerende søk | venter |
+| D | Mockups: 3 visuelle identiteter | Fable 5.2 / high | `anthropic-skills:theme-factory`, `design:design-system` | B | `docs/mockups/` + privat side | venter |
+| H | Utredning: foto-registrering og synk (løsning, kostnad, nøkler) | Opus 5.5 / high | `engineering:architecture`, `claude-api` | A | `docs/analysis/H-foto-synk.md` | venter |
+| E | Fikse funksjonsfunn fra A | Opus 5.5 / high | `engineering:code-review` | A, C | Commits på `main` | venter |
+| F | Bygge valgt identitet og ny layout | Fable 5.2 / high | `design:design-handoff`, `design:accessibility-review` | D + ditt valg, E | Commits på `main` | venter |
+| G | Statistikk/oversikt | Opus 5.5 / high | `dataviz` | F | Commits på `main` | venter |
+| I | Bygge foto-registrering og synk | Opus 5.5 / xhigh | `claude-api`, `engineering:testing-strategy` | H + ditt valg, G | Commits på `main` | venter |
+| J | Sluttkontroll: feil, sikkerhet, test | Opus 5.5 / xhigh | `sikkerhetsanalyse`, `bugreview`, `code-review` | alt over | Rapport + fikser | venter |
+| Hoved | Samle `docs/ANALYSE.md` og privat side; styre øktene | denne økten | — | A, B | Helhetlig analyse | pågår |
+
+Rekkefølge: A + B → C + D → H + E → F → G → I → J.
+
+Stopper du ved et valg (D, H) går øktene videre med det som ikke venter på valget.
+
+## Faste regler for underøktene
+
+- Les aldri `.env`-filer. Skriv aldri nøkler eller tokens inn noe sted; gi brukeren kommandoen.
+- Kode, kommentarer på engelsk. UI-tekst på norsk.
+- Liten skjerm og Android/Chrome først.
+- Ikke ødelegg eksisterende data: IndexedDB `vinkjeller-db` og eksportformatet må være bakoverkompatible.
+- `git add` med eksplisitte stier. Aldri `git add -A`. Push kun etter grønn bygg og verifisering.
+- Ingen nye betalte tjenester eller kontoer uten brukerens ja.
+
+## Kvotegrense og omstart
+
+- 5-timers grense fornyes kl. 05:40 (20.12). Ukesgrensen fornyes mandag 21.12 kl. 08:00 (52 % brukt ved start).
+- Timer i hovedøkten: hver time. Fortsetter stoppede økter.
+- Reserve: planlagte oppgaver 20.12 kl. 05:52 og 21.12 kl. 08:12. De gjør ingenting hvis hjerteslaget er under 90 minutter gammelt.
+- Krever at Claude-appen er åpen og Mac-en våken.
+
+## Endringslogg
+
+- 2026-12-20 01:15 — Første versjon.
