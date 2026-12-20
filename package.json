@@ -9,6 +9,7 @@
     "test": "node --test \"src/**/*.test.js\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "zxing-wasm": "3.1.9"

@@ -27,9 +27,9 @@ function loadImage(source) {
  * Downscale a File, Blob or data URL to a JPEG data URL no wider than maxWidth.
  * Images already narrower are re-encoded but never upscaled.
  */
-export async function compressImage(source, maxWidth = COVER_MAX_WIDTH, quality = JPEG_QUALITY) {
+export async function compressImage(source, maxWidth = COVER_MAX_WIDTH, quality = JPEG_QUALITY, maxHeight = Infinity) {
   const img = await loadImage(source);
-  const scale = Math.min(1, maxWidth / img.width);
+  const scale = Math.min(1, maxWidth / img.width, maxHeight / img.height);
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
 

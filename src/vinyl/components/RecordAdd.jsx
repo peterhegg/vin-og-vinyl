@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscogs, mapReleaseToRecord, hitSummary, splitCombinedTitle } from "../useDiscogs.js";
 import { filterAndSortRecords } from "../useRecordDB.js";
 import { RECORD_STATUS, RECORD_STATUS_LABEL, musicYear, recordLabel } from "../recordSchema.js";
@@ -11,6 +11,9 @@ import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import { onBackPress } from "../../shared/useNav.js";
 import { filterVersions } from "../versionFilter.js";
 import PressingSheet from "./PressingSheet.jsx";
+import PhotoPicker from "./PhotoPicker.jsx";
+import { proxyConfigured, proxyJson, proxyPost } from "../../shared/proxyClient.js";
+import { readBarcode, readName, fieldsFromPhoto, photoErrorText } from "../photoFacts.js";
 
 const MAX_LOCAL = 5;
 
@@ -60,6 +63,29 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   const [lookup, setLookup] = useState(null);
   // The scanned code the next added record gets. Outlives name searches.
   const [ean, setEan] = useState(add?.ean ?? null);
+  // What was read off the photos, and the state of that lookup.
+  const [seen, setSeen] = useState(add?.seen ?? null);
+  const [photo, setPhoto] = useState({ available: false, busy: false, error: null });
+
+  // The Worker says whether it has a key for reading photos.
+  useEffect(() => {
+    if (!online || !proxyConfigured()) return;
+    proxyJson("features")
+      .then((f) => setPhoto((p) => ({ ...p, available: f?.vision === true })))
+      .catch(() => {});
+  }, [online]);
+
+  // The photos are done with once read: a fresh picker, and the answer on screen.
+  const [round, setRound] = useState(0);
+  const seenRef = useRef(null);
+  useEffect(() => {
+    if (round) seenRef.current?.scrollIntoView({ block: "start" });
+  }, [round]);
+
+  const forgetPhoto = () => {
+    setSeen(null);
+    onRemember({ seen: null });
+  };
 
   const scannedEan = lookup?.kind === "scan" ? lookup.ean : null;
   // A code one of the user's records already has is placed: it is not carried
@@ -108,9 +134,49 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     clear();
     setEan(code);
     setLookup({ kind: "scan", ean: code });
-    if (recordsByBarcode(records, code).length) return;
+    if (recordsByBarcode(records, code).length) return true;
     const hits = await lookupByBarcode(code);
     if (!hits.length) setNotFound(true);
+    return hits.length > 0;
+  };
+
+  // Reads the photos, then tries the most exact lookup first: barcode, catalog
+  // number, name. Each shows its hits the same way as when typed.
+  const identify = async (images) => {
+    setPhoto((p) => ({ ...p, busy: true, error: null }));
+    try {
+      const { record } = await proxyPost("vision/record", { images });
+      if (!record?.isRecord) {
+        setPhoto((p) => ({ ...p, error: "Fant ingen plate på bildene." }));
+        return;
+      }
+      setSeen(record);
+      onRemember({ seen: record });
+      setRound((n) => n + 1);
+      const code = readBarcode(record);
+      if (code) {
+        onRemember({ ean: code, term: null });
+        if (await handleBarcode(code)) return;
+      }
+      const tries = [
+        ["catno", record.catalogNumber],
+        ["name", readName(record)],
+      ];
+      for (const [kind, value] of tries) {
+        if (!value) continue;
+        setBy(kind);
+        setTerm(value);
+        onRemember({ by: kind, term: value });
+        closeLists();
+        setNotFound(false);
+        setLookup({ kind: "text", term: value });
+        if ((await search(value, kind)).length) return;
+      }
+    } catch (e) {
+      setPhoto((p) => ({ ...p, error: photoErrorText(e) }));
+    } finally {
+      setPhoto((p) => ({ ...p, busy: false }));
+    }
   };
 
   const removeEan = () => {
@@ -135,6 +201,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       clear();
       setLookup(null);
       setNotFound(false);
+      forgetPhoto();
     }
   };
 
@@ -199,8 +266,16 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     return [];
   }, [records, lookup]);
 
+  // "Do I have this?" straight from the photo, also when Discogs finds nothing.
+  const seenOwned = useMemo(() => {
+    if (!seen) return [];
+    const listed = new Set(local.map((r) => r.id));
+    return recordsOfAlbum(records, { artist: seen.artist, title: seen.title }).filter((r) => !listed.has(r.id));
+  }, [records, seen, local]);
+
   // Manual entry keeps what the user already typed or scanned (B-design tiltak 6).
   const manualInitial = () => {
+    if (seen) return { ...fieldsFromPhoto(seen), ...(scannedEan || carriedEan ? { barcode: scannedEan || carriedEan } : {}) };
     const initial = {};
     const q = term.trim();
     if (q && by === "catno") initial.catalogNumber = q;
@@ -234,8 +309,14 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       add={add}
       term={term}
       onTerm={changeTerm}
-      onSubmit={searchText}
-      onBarcode={handleBarcode}
+      onSubmit={(q) => {
+        forgetPhoto();
+        searchText(q);
+      }}
+      onBarcode={(code) => {
+        forgetPhoto();
+        handleBarcode(code);
+      }}
       onManual={() => onManual(manualInitial())}
       onRemember={onRemember}
       onBack={onBack}
@@ -249,6 +330,24 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
           </p>
         )}
       </div>
+
+      {online && photo.available && (
+        <PhotoPicker key={round} compact={Boolean(seen)} busy={photo.busy} error={photo.error} onIdentify={identify} />
+      )}
+
+      {seen && (
+        <div ref={seenRef} className="pad pad-top stack-xs" aria-live="polite">
+          <p className="t-meta">
+            Fra bildet: <strong>{[seen.artist, seen.title].filter(Boolean).join(" – ") || "ukjent plate"}</strong>
+            {seen.catalogNumber && ` · ${seen.catalogNumber}`}
+          </p>
+          {seen.clues && <p className="hint">{seen.clues}</p>}
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => onManual(manualInitial())}>
+            Legg inn selv med dette
+          </button>
+        </div>
+      )}
+      <LocalMatches heading="Du har dette albumet" items={seenOwned.map(toItem)} onOpen={onOpenExisting} />
 
       {!online && (
         <p className="hint pad">Uten nett kan du ikke søke i Discogs, men du kan legge inn plata manuelt.</p>

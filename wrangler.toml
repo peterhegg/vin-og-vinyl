@@ -10,11 +10,28 @@ ALLOWED_ORIGINS = "https://peterhegg.github.io"
 # Barcode lookup against vinmonopolet.no (unpublished endpoint). Set to "off" and
 # deploy to stop it; the app then goes straight to Open Food Facts.
 BARCODE_LOOKUP = "on"
+# Find a record from a photo (POST /vision/record). Also needs the secret
+# ANTHROPIC_API_KEY; without it the app does not show the feature. Every lookup is
+# paid, and these two caps are the ceiling on what can be spent.
+VISION_LOOKUP = "on"
+VISION_DAILY_LIMIT = "20"
+VISION_MONTHLY_LIMIT = "150"
+VISION_MODEL = "claude-opus-5-5"
 
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put VINMONOPOLET_KEY
 #   wrangler secret put CLIENT_TOKEN
 #   wrangler secret put DISCOGS_TOKEN   (optional — the app uses the phone's own token)
+#   wrangler secret put ANTHROPIC_API_KEY   (optional — photo lookup, costs money)
+
+# Counts the paid photo lookups for the caps above.
+[[durable_objects.bindings]]
+name = "VISION_BUDGET"
+class_name = "VisionBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VisionBudget"]
 
 # Per-IP rate limiting (Cloudflare Rate Limiting binding, free; counters per location,
 # approximate). The client token ships in the public bundle, so these budgets are what
@@ -38,6 +55,12 @@ simple = { limit = 30, period = 60 }
 name = "RL_IMG"
 namespace_id = "8102"
 simple = { limit = 30, period = 60 }
+
+# Paid photo lookups, on top of the daily and monthly caps.
+[[ratelimits]]
+name = "RL_VISION"
+namespace_id = "8104"
+simple = { limit = 5, period = 60 }
 
 # Requests rejected at the token gate.
 [[ratelimits]]

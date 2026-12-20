@@ -1030,3 +1030,7 @@ button.stat:focus-visible { outline-offset: -2px; }
 .track-heading { padding: 8px 0 2px; }
 .tabular { font-variant-numeric: tabular-nums; }
 .side-head .tabular { text-align: right; }
+.photo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.photo-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photo-strip li { display: flex; flex-direction: column; align-items: center; }
+.photo-strip img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }

@@ -10,14 +10,19 @@
  *                      routes answer 503 and /discogs/image keeps working.
  *   CLIENT_TOKEN       shared value; must equal the client's VITE_APP_TOKEN. It ships
  *                      in the public bundle, so it is a quota gate, not authentication.
+ *   ANTHROPIC_API_KEY  optional: turns on POST /vision/record (find a record from a
+ *                      photo). Every call costs the owner money.
  *
  * Vars (wrangler.toml [vars]):
  *   ALLOWED_ORIGINS    comma-separated list of allowed browser origins (production only)
  *   BARCODE_LOOKUP     "on" enables GET /barcode; anything else answers 501
+ *   VISION_LOOKUP      "on" enables POST /vision/record, if the key is set too
+ *   VISION_DAILY_LIMIT, VISION_MONTHLY_LIMIT  hard caps on paid lookups (20 and 150)
+ *   VISION_MODEL       Claude model for the lookup (default claude-opus-5-5)
  *
- * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH — per-IP budgets.
- * They are the only thing that limits what a holder of the public CLIENT_TOKEN can
- * spend of the upstream keys.
+ * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH, RL_VISION — per-IP
+ * budgets. With the VISION_BUDGET Durable Object (the caps above) they are what limits
+ * what a holder of the public CLIENT_TOKEN can spend of the upstream keys.
  *
  * Client calls, all with header  Authorization: Bearer <CLIENT_TOKEN>:
  *   GET /search?q=<term>            → Vinmonopolet name search
@@ -31,6 +36,8 @@
  *   GET /discogs/release/<id>       → one release, trimmed      → { ... }
  *   GET /discogs/cover/<id>         → the release's cover art as image bytes
  *   GET /discogs/image?u=<url>      → one image from Discogs' CDN (allowlisted hosts only)
+ *   GET /features                   → { vision: boolean }
+ *   POST /vision/record             → { images: [base64 JPEG, …] } → { record }
  *
  * Security notes for the Discogs routes:
  *   - API URLs are built here from validated input. The one client-supplied URL,
@@ -50,6 +57,9 @@
 import { isEan, projectRelease, projectSearchHit, projectVersions, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
 import { fetchProductFacts } from "./src/wine/productPage.js";
+import { MAX_BODY_BYTES, photosFrom, readPhotos, takeFromBudget } from "./src/vinyl/visionWorker.js";
+
+export { VisionBudget } from "./src/vinyl/visionWorker.js";
 
 const VINMONOPOLET_UPSTREAM = "https://apis.vinmonopolet.no/products/v0/details-normal";
 const DISCOGS_API = "https://api.discogs.com";
@@ -74,7 +84,7 @@ const IMAGE_TIMEOUT_MS = 12000;
 // every route that spends an upstream key (cover lookups included), `img` the
 // token-free /discogs/image, and `auth` requests that never got past the token gate —
 // without that one, a flood of bad tokens would cost nothing.
-const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH" };
+const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH", vision: "RL_VISION" };
 
 // Vinmonopolet search: how many hits to ask for and pass on, and the shape a product id
 // must have to be forwarded (the app builds a vinmonopolet.no link from it).
@@ -87,7 +97,7 @@ const CACHE_SECONDS = { search: 3600, release: 86400, cover: 2592000, barcode: 8
 
 function corsHeaders(origin, allowed) {
   const headers = {
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -388,6 +398,33 @@ function byteLimit(max) {
   });
 }
 
+// ---------------------------------------------------------------- photo lookup
+
+const visionOn = (env) =>
+  env.VISION_LOOKUP === "on" && Boolean(env.ANTHROPIC_API_KEY) && Boolean(env.VISION_BUDGET);
+
+/** Everything that can be refused is refused before a lookup is counted and paid for. */
+async function visionRecord(request, env, ip, cors) {
+  const allowed = allowedOrigins(env);
+  if (allowed.length && !allowed.includes(request.headers.get("Origin"))) {
+    return json({ error: "origin_rejected" }, 403, cors);
+  }
+  if (!visionOn(env)) return json({ error: "vision_off" }, 501, cors);
+  if (await overRateLimit(env, ip, "vision")) return json({ error: "rate_limited" }, 429, cors);
+
+  const declared = parseInt(request.headers.get("Content-Length") || "", 10);
+  if (declared > MAX_BODY_BYTES) return json({ error: "invalid_images" }, 400, cors);
+  const images = photosFrom(await request.json().catch(() => null));
+  if (!images) return json({ error: "invalid_images" }, 400, cors);
+
+  // A budget that cannot be read throws, and nothing is spent.
+  const over = await takeFromBudget(env);
+  if (over) return json({ error: over === "day" ? "vision_daily_limit" : "vision_monthly_limit" }, 429, cors);
+
+  const { status, body } = await readPhotos(images, env);
+  return json(body, status, cors);
+}
+
 // ---------------------------------------------------------------- routing
 
 /**
@@ -400,6 +437,9 @@ function matchRoute(pathname) {
   const last = seg.at(-1) || "";
   const prev = seg.at(-2) || "";
   const prev2 = seg.at(-3) || "";
+
+  if (prev === "vision") return last === "record" ? { name: "vision_record" } : null;
+  if (last === "features") return { name: "features" };
 
   if (prev === "discogs") {
     if (last === "search") return { name: "discogs_search" };
@@ -441,7 +481,10 @@ export default {
 
 async function handle(request, env, ctx, cors) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, cors);
+  const url = new URL(request.url);
+  const route = matchRoute(url.pathname);
+  const method = route?.name === "vision_record" ? "POST" : "GET";
+  if (request.method !== method) return json({ error: "method_not_allowed" }, 405, cors);
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
 
@@ -455,9 +498,9 @@ async function handle(request, env, ctx, cors) {
     return json({ error: "unauthorized" }, 401, cors);
   }
 
-  const url = new URL(request.url);
-  const route = matchRoute(url.pathname);
   if (!route) return json({ error: "not_found" }, 404, cors);
+  if (route.name === "features") return json({ vision: visionOn(env) }, 200, cors, { "Cache-Control": "no-store" });
+  if (route.name === "vision_record") return visionRecord(request, env, ip, cors);
 
   const isDiscogs = route.name.startsWith("discogs_");
   // The image route only touches the CDN, which needs no token.

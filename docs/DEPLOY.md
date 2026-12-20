@@ -239,6 +239,35 @@ Coverbildene hentes fortsatt via Workeren (`/discogs/image`), fordi Discogs' bil
 ikke slipper nettleseren til direkte; det koster ingenting av søkekvoten. Vil du fjerne
 tokenet: **Innstillinger → Fjern Discogs-token**.
 
+## 9. Finn plata fra bilde (valgfritt, koster penger)
+
+«Legg til plate» får knappene **Ta bilde** og **Velg bilder** når Workeren har en
+Anthropic-nøkkel. Uten nøkkel vises de ikke, og ingenting koster noe.
+
+1. Lag konto på https://platform.claude.com. API-bruk faktureres for seg, ikke over
+   chat-abonnementet. Har du Max, kan du hente den inkluderte API-kreditten på claude.ai under
+   *Settings → Billing*. Ellers kjøper du kreditt i Console under *Billing*.
+2. Sett en månedlig forbruksgrense i Console, og la automatisk påfyll være av.
+3. Lag en nøkkel på https://platform.claude.com/keys/api-keys, gjerne i et eget workspace.
+4. Fra prosjektmappa, og lim inn nøkkelen når den spør:
+
+```bash
+wrangler secret put ANTHROPIC_API_KEY
+```
+
+5. Lukk appen og åpne den igjen.
+
+**Kostnad (anslag):** 15–20 øre per bilde med `claude-opus-5-5`, under 1 øre med
+`claude-haiku-5-5` (bytt `VISION_MODEL` i `wrangler.toml`).
+
+**Tak:** app-nøkkelen ligger åpent i bundelen, så andre kan i prinsippet kalle ruten. Derfor
+teller Workeren oppslagene og stopper på `VISION_DAILY_LIMIT` (20 i døgnet) og
+`VISION_MONTHLY_LIMIT` (150 i måneden), med UTC-dato. Verste tilfelle er altså 150 oppslag
+i måneden.
+
+**Slå av:** `wrangler secret delete ANTHROPIC_API_KEY`, eller sett `VISION_LOOKUP = "off"` i
+`wrangler.toml` og kjør `wrangler deploy`.
+
 ---
 
 ## Sjekk at det virker

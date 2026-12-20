@@ -27,12 +27,16 @@ function buildUrl(path, params) {
   return url;
 }
 
-async function request(path, params, signal, accept) {
+async function request(path, params, signal, accept, body) {
   if (!proxyConfigured()) throw proxyError("not_configured");
   let res;
   try {
+    const headers = { Authorization: `Bearer ${APP_TOKEN}`, Accept: accept };
+    if (body) headers["Content-Type"] = "application/json";
     res = await fetch(buildUrl(path, params), {
-      headers: { Authorization: `Bearer ${APP_TOKEN}`, Accept: accept },
+      method: body ? "POST" : "GET",
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
       signal,
     });
   } catch (e) {
@@ -54,6 +58,11 @@ async function request(path, params, signal, accept) {
 
 export async function proxyJson(path, params, signal) {
   const res = await request(path, params, signal, "application/json");
+  return res.json();
+}
+
+export async function proxyPost(path, body, signal) {
+  const res = await request(path, undefined, signal, "application/json", body);
   return res.json();
 }
 

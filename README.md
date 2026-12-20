@@ -103,6 +103,8 @@ mellomlagres 24 t, bom 1 t. Ved sperre (403/429/botsjekk) svarer Workeren
 | `GET /discogs/barcode?ean=` | samme form, oppslag på strekkode |
 | `GET /discogs/release/<id>` | én utgivelse, trimmet til faste felt |
 | `GET /discogs/cover/<id>` | coverbildet som bytes |
+| `GET /features` | `{ vision }` — om bildeoppslag er slått på |
+| `POST /vision/record` | `{ images: [base64 JPEG] }` (1–3) → `{ record }`: artist, tittel, katalognummer, strekkode m.m. lest av Claude. Krever `ANTHROPIC_API_KEY`, koster penger, har tak per døgn og måned ([`docs/DEPLOY.md`](docs/DEPLOY.md) §9) |
 
 ### Hvorfor det er bygget slik
 
