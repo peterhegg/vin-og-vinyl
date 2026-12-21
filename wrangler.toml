@@ -6,7 +6,9 @@ compatibility_date = "2024-01-01"
 # Origins allowed to call the proxy from a browser (comma-separated). Production only:
 # for local work against `wrangler dev`, pass
 #   wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173
-ALLOWED_ORIGINS = "https://peterhegg.github.io"
+# Two origins while the app moves to its own address (Q1-02, task U): the old one
+# keeps working until the collection is carried over; then the first can go.
+ALLOWED_ORIGINS = "https://peterhegg.github.io,https://vin-og-vinyl.pages.dev"
 # Barcode lookup against vinmonopolet.no (unpublished endpoint). Set to "off" and
 # deploy to stop it; the app then goes straight to Open Food Facts.
 BARCODE_LOOKUP = "on"

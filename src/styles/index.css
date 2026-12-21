@@ -935,6 +935,8 @@ button.stat:focus-visible { outline-offset: -2px; }
 .notice-actions { grid-column: 2; display: flex; flex-wrap: wrap; column-gap: 20px; }
 .notice-inline { margin: 0; }
 .notice-plain { padding-bottom: 12px; }
+/* The move to the app's own address (task U): numbered steps inside a notice. */
+.moved-steps { margin: 0; padding-left: 20px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
 
 /* A decision inside a section (the import preview): bordered, not floating. */
 .panel {

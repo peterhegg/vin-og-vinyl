@@ -1,4 +1,4 @@
-name: Deploy til GitHub Pages
+name: Deploy (GitHub Pages + Cloudflare Pages)
 
 on:
   push:
@@ -44,8 +44,44 @@ jobs:
         env:
           VITE_PROXY_URL: ${{ secrets.VITE_PROXY_URL }}
           VITE_APP_TOKEN: ${{ secrets.VITE_APP_TOKEN }}
+          # Empty until the repository variable MOVED_TO_URL is set: then this old
+          # address shows "Appen har flyttet" with a backup button (task U).
+          VITE_MOVED_TO: ${{ vars.MOVED_TO_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # The app's own origin (Q1-02, task U): the same code built for the root of
+  # vin-og-vinyl.pages.dev. Kept apart from the job above, so GitHub Pages
+  # deploys as before whatever happens here.
+  cloudflare-pages:
+    runs-on: ubuntu-latest
+    env:
+      CF_PROJECT: vin-og-vinyl
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+        env:
+          APP_BASE: /
+          VITE_PROXY_URL: ${{ secrets.VITE_PROXY_URL }}
+          VITE_APP_TOKEN: ${{ secrets.VITE_APP_TOKEN }}
+      # Holds the same files as the public site, nothing more.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-pages-dist
+          path: ./dist
+          retention-days: 3
+      - name: Deploy to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --yes wrangler@4 pages deploy dist --project-name "$CF_PROJECT" --branch main --commit-dirty=true
+      - name: No Cloudflare token yet
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::CLOUDFLARE_API_TOKEN is not set, so vin-og-vinyl.pages.dev was not updated. See docs/analysis/U-egen-adresse.md."

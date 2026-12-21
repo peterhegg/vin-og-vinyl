@@ -36,10 +36,21 @@ const devProxyPlaceholder = {
   },
 };
 
+/**
+ * The path the app is served under. GitHub Pages puts it at /vin-og-vinyl/; its
+ * own origin (Cloudflare Pages, task U) serves it at the root, built with
+ * APP_BASE=/. The manifest's start_url and scope and the service worker follow.
+ */
+function appBase(raw = "/vin-og-vinyl/") {
+  const trimmed = String(raw).trim().replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}/` : "/";
+}
+
 export default defineConfig(({ mode, command }) => {
   requireProxyUrl(mode, command);
+  const base = appBase(process.env.APP_BASE);
   return {
-    base: "/vin-og-vinyl/",
+    base,
     // The barcode decoder runs in a module worker (see src/shared/barcode/).
     worker: { format: "es" },
     plugins: [
@@ -67,7 +78,8 @@ export default defineConfig(({ mode, command }) => {
           background_color: "#faf8f5",
           display: "standalone",
           orientation: "portrait",
-          start_url: "/vin-og-vinyl/",
+          start_url: base,
+          scope: base,
           icons: [
             { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
             { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },

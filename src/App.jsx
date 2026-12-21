@@ -3,6 +3,7 @@ import { useRegisterSW } from "virtual:pwa-register/react";
 import { useWineDB } from "./wine/useWineDB.js";
 import { requestPersistentStorage } from "./shared/backupStatus.js";
 import BackupReminder from "./shared/components/BackupReminder.jsx";
+import MovedNotice from "./shared/components/MovedNotice.jsx";
 import BottomNav from "./shared/components/BottomNav.jsx";
 import Icon from "./shared/components/Icon.jsx";
 import MoreScreen from "./shared/components/MoreScreen.jsx";
@@ -109,6 +110,7 @@ export default function App() {
   // lost on a list (Q1-11).
   const notices = (
     <>
+      <MovedNotice wines={wineDB.wines} records={recordDB.records} />
       {needRefresh && (
         <UpdatePrompt onUpdate={() => updateServiceWorker(true)} onLater={() => setNeedRefresh(false)} />
       )}

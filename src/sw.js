@@ -14,8 +14,10 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA fallback — serve the app shell for navigations, keep asset/API requests off it
-const handler = createHandlerBoundToURL("/vin-og-vinyl/index.html");
+// SPA fallback — serve the app shell for navigations, keep asset/API requests off it.
+// Resolved against the worker's own scope, so the same build works under
+// /vin-og-vinyl/ on GitHub Pages and at the root of its own origin (task U).
+const handler = createHandlerBoundToURL(new URL("index.html", self.registration.scope).href);
 const navigationRoute = new NavigationRoute(handler, {
   denylist: [/^\/__/, /\/[^/?]+\.[^/]+$/],
 });

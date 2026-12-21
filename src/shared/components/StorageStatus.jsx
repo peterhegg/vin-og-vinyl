@@ -1,5 +1,6 @@
 import { useBackupStatus, usePersistenceState } from "../backupStatus.js";
 import Icon from "./Icon.jsx";
+import { onSharedOrigin } from "../appAddress.js";
 
 const formatDate = (d) =>
   d.toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
@@ -35,15 +36,23 @@ export default function StorageStatus() {
           </p>
         </div>
       )}
-      {/* Q1-02: the app shares its origin with the owner's other apps on
-          peterhegg.github.io, and Chrome clears site data per origin. */}
+      {/* Q1-02: on peterhegg.github.io the app shares its origin with the owner's
+          other apps, and Chrome clears site data per origin. Its own address
+          (task U) has no such neighbours. */}
       <div className="status-line">
         <Icon name="phone" />
-        <p>
-          Samlingen ligger bare på denne telefonen. Ikke slett nettstedsdata for{" "}
-          <strong>peterhegg.github.io</strong> i Chrome: det sletter også samlingen, sammen med de
-          andre appene på den adressen.
-        </p>
+        {onSharedOrigin() ? (
+          <p>
+            Samlingen ligger bare på denne telefonen. Ikke slett nettstedsdata for{" "}
+            <strong>peterhegg.github.io</strong> i Chrome: det sletter også samlingen, sammen med de
+            andre appene på den adressen.
+          </p>
+        ) : (
+          <p>
+            Samlingen ligger bare på denne telefonen. Sletter du nettstedsdata for denne adressen i
+            Chrome, slettes samlingen.
+          </p>
+        )}
       </div>
       <div className="status-line">
         <Icon name={stale ? "alert" : "checkCircle"} />
