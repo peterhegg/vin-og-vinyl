@@ -73,6 +73,7 @@ Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
 | O | Tre vinlister | `local_2481cb07-a0d0-4622-8cd5-3c690fb49edc` | N | **ferdig** og publisert (`1b8fbbe`) |
 | R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | — | **ferdig** og publisert (`03e736d`, Worker deployet, 116 tester) |
 | S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | **ferdig** og publisert (`1e3e021`, Worker deployet, 127 tester); tre valg til deg (V-01 til V-03) |
+| T | Vinyl: rullgardin for filter (artist, sjanger, tiår; Platetilstand sist) | `local_0ac9807e-0944-4677-a83d-8c04a37340c5` | — | **jobber** |
 
 ## Styring
 
@@ -176,3 +177,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 — R ferdig og kontrollert: Pages grønn, 116 tester, Worker-rute `/evening/plan` har grenser 10/dag og 40/mnd, egen rate limit og Origin-sjekk. Ikke gjort: «Hent spor og spilletid» (spec 6b/25). S startet; får også 422-feilen i vinsøket (flerords).
 - 2026-12-20 — S ferdig og kontrollert (`1e3e021`): 127 tester, Pages grønn, Worker deployet. 8 funn rettet (vinsøk med mellomrom, cache-nøkkel, `/features`-grense, KI-budsjett gis tilbake ved avvisning, størrelsestak, stilnavn, dobbel lagring, tilgjengelighet). V-01 til V-03 venter på deg. Runde 2 er ferdig.
 - 2026-12-21 — «Hent spor og spilletid» ferdig og kontrollert (R, `6887864`): 136 tester, Pages grønn, Worker uendret. Ikke prøvd mot ekte Discogs. Ingen økter igjen; resten er dine punkter.
+- 2026-12-21 — Ny oppgave T fra deg: rullgardin med alle filtermåter på Vinyl-siden (artist, sjanger, tiår), Platetilstand sist, Samling/Ønskeliste-knappene beholdes. Egen økt (Sonnet 5.5, high) startet.
