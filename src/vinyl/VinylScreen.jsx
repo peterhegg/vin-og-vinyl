@@ -170,7 +170,7 @@ export default function VinylScreen({
             on: filters.status === RECORD_STATUS.WISH,
             toggle: () => set({ status: filters.status === RECORD_STATUS.WISH ? undefined : RECORD_STATUS.WISH }),
           }}
-          filterFields={<RecordFilters filters={filters} set={set} />}
+          filterFields={<RecordFilters filters={filters} set={set} records={records} />}
           resultLabel={`Vis ${count(visible.length)}`}
         />
       )}

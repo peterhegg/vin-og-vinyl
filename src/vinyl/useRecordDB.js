@@ -6,11 +6,10 @@ import { dbGetPhotos, deleteWithPhotos } from "../shared/photoStore.js";
 import { safeImageDataUrl } from "../shared/sanitize.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
 import { nextStamp, observeRows } from "../shared/syncMeta.js";
-import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
+import { recordMatches, recordSearchText } from "./recordFacets.js";
 import {
   createRecord,
   musicYear,
-  GOLDMINE_RANK,
   RECORD_STATUS,
 } from "./recordSchema.js";
 
@@ -131,57 +130,14 @@ export const SORT = {
 
 const norm = (s) => (s ?? "").toString().toLowerCase().trim();
 const cmp = (a, b) => norm(a).localeCompare(norm(b), "no");
-const hasAny = (list, term) => (list || []).some((v) => fold(v).includes(fold(term)));
-
-/** Everything the free-text search looks through, folded (K-08). */
-export function recordSearchText(r) {
-  return [
-    r.artist, r.title, r.label, r.catalogNumber, r.pressingNote, r.myNotes, r.country,
-    r.releaseYear, r.originalYear, r.storageLocation, r.barcode,
-    ...(r.genres || []), ...(r.styles || []), ...(r.formats || []),
-    ...(r.tracks || []).map((t) => t.title), ...(r.credits || []).map((c) => c.name),
-  ]
-    .map(fold)
-    .join(" ");
-}
+export { recordSearchText };
 
 // Matching folds case and accents; sorting (cmp) keeps them for Norwegian order.
+// The filters themselves live in recordFacets.js.
 export function filterAndSortRecords(records, filters = {}) {
-  const {
-    status,
-    artist,
-    genre,
-    style,
-    format,
-    label,
-    decade, // e.g. 1970 → everything from 1970–1979
-    condition, // minimum acceptable media grade
-    search,
-    sort = SORT.NEWEST,
-  } = filters;
+  const { sort = SORT.NEWEST } = filters;
 
-  const minRank = condition ? GOLDMINE_RANK[condition] : null;
-
-  let out = records.filter((r) => {
-    if (status && r.status !== status) return false;
-    if (artist && !fold(r.artist).includes(fold(artist))) return false;
-    if (label && !fold(r.label).includes(fold(label))) return false;
-    if (genre && !hasAny(r.genres, genre)) return false;
-    if (style && !hasAny(r.styles, style)) return false;
-    if (format && !hasAny(r.formats, format)) return false;
-    if (decade) {
-      const y = musicYear(r);
-      if (y == null || y < decade || y > decade + 9) return false;
-    }
-    if (minRank != null) {
-      const rank = GOLDMINE_RANK[r.mediaCondition];
-      if (rank == null || rank > minRank) return false;
-    }
-    if (search) {
-      if (!matchesAllWords(recordSearchText(r), search)) return false;
-    }
-    return true;
-  });
+  let out = records.filter((r) => recordMatches(r, filters));
 
   // Unknown years sort last in both directions rather than clumping at one end.
   const byYear = (dir) => (a, b) => {
