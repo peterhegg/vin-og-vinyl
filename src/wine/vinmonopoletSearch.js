@@ -10,8 +10,17 @@ import { foldText } from "../shared/localMatch.js";
 export function searchPlan(term) {
   const words = foldText(term).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (words.length < 2) return { queries: [String(term ?? "").trim()], words: [] };
-  const queries = [...new Set([...words].sort((a, b) => b.length - a.length))].slice(0, 3);
+  const queries = [...new Set([...typedWords(term)].sort((a, b) => b.length - a.length))].slice(0, 3);
   return { queries, words };
+}
+
+/**
+ * The words as typed, only lower-cased. Vinmonopolet's search tells accents apart
+ * ("chateau" misses "Château"), so the queries keep them; only the matching on
+ * this side folds them away.
+ */
+export function typedWords(text) {
+  return String(text ?? "").normalize("NFC").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
 /** The hits that hold every word of the phrase; no words passes everything. */

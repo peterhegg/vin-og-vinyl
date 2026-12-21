@@ -2,6 +2,7 @@
 // back, and checking suggested wines against Vinmonopolet's official search.
 
 import { foldText } from "../shared/localMatch.js";
+import { typedWords } from "../wine/vinmonopoletSearch.js";
 import { inCellar } from "../wine/wineSchema.js";
 import { musicYear } from "../vinyl/recordSchema.js";
 import { energyOf } from "./energy.js";
@@ -157,6 +158,13 @@ const words = (text) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
 
+// The same words with their accents kept, for the search itself: Vinmonopolet's
+// search tells them apart, so "chateau" would miss "Château".
+const queryWords = (text) =>
+  typedWords(String(text ?? "").replace(/\b(1[89]|2[01])\d{2}\b/g, " ")).filter(
+    (w) => w.length >= 3 && !SMALL_WORDS.has(foldText(w))
+  );
+
 /** How much of the suggestion's words are in the product name, 0..1. */
 export function matchRatio(suggestion, productName) {
   const wanted = words(suggestion);
@@ -181,7 +189,7 @@ export async function verifySuggestions(suggestions, search) {
     // Vinmonopolet's search takes one word: a phrase with a space is refused. So look
     // up the three most distinctive words one at a time and judge every hit against
     // the whole name.
-    const queries = [...new Set(words(fullName))].sort((x, y) => y.length - x.length).slice(0, 3);
+    const queries = [...new Set(queryWords(fullName))].sort((x, y) => y.length - x.length).slice(0, 3);
     let best = null;
     for (const q of queries) {
       let hits = [];
