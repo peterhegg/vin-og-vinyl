@@ -119,7 +119,7 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 ## Venter på deg
 
 - **Prøv runde 2 på telefonen** (bilder, tre vinlister, «Planlegg kvelden»). Lukk appen helt og åpne den to ganger. Oppdater begge telefonene før du sender filer mellom dem.
-- Svar på tre valg fra S (V-01 til V-03) Se `docs/SLUTTRAPPORT.md` punkt 13.
+- Svar på tre valg fra S (V-01 til V-03). Se `docs/SLUTTRAPPORT.md` punkt 13.
 - Discogs-token i appen: Mer → Discogs-søk.
 - **Skanne en plate på telefonen** (vin leses). Leser den ikke: skjermbilde av «Diagnostikk».
 
