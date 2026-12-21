@@ -86,17 +86,31 @@ export async function lookupWineBarcode(code, signal) {
   signal?.addEventListener("abort", onAbort);
   const timer = setTimeout(() => ctrl.abort(new DOMException("timeout", "TimeoutError")), TIMEOUT_MS);
   let res;
+  let data;
+  // The timeout covers the body too: headers can arrive and the body still stall.
   try {
-    res = await fetch(
-      `${OFF_ORIGIN}/api/v2/product/${encodeURIComponent(digits)}.json?fields=${FIELDS}`,
-      // No credentials, no referrer: the barcode is the only thing sent.
-      { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" }
-    );
-  } catch (e) {
-    if (signal?.aborted) throw e;
-    const err = new Error("Open Food Facts lookup failed");
-    err.code = ctrl.signal.aborted ? "timeout" : "network";
-    throw err;
+    try {
+      res = await fetch(
+        `${OFF_ORIGIN}/api/v2/product/${encodeURIComponent(digits)}.json?fields=${FIELDS}`,
+        // No credentials, no referrer: the barcode is the only thing sent.
+        { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" }
+      );
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      const err = new Error("Open Food Facts lookup failed");
+      err.code = ctrl.signal.aborted ? "timeout" : "network";
+      throw err;
+    }
+    if (res.ok) {
+      try {
+        data = await res.json();
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        const err = new Error("Open Food Facts sent invalid JSON");
+        err.code = ctrl.signal.aborted ? "timeout" : "http";
+        throw err;
+      }
+    }
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
@@ -105,14 +119,6 @@ export async function lookupWineBarcode(code, signal) {
   if (res.status === 404) return { found: false };
   if (!res.ok) {
     const err = new Error(`Open Food Facts answered ${res.status}`);
-    err.code = "http";
-    throw err;
-  }
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    const err = new Error("Open Food Facts sent invalid JSON");
     err.code = "http";
     throw err;
   }
