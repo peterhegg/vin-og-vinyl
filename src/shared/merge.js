@@ -50,9 +50,9 @@ export function sameContent(collection, a, b) {
     const u = x[key];
     const v = y[key];
     if (u === v) continue;
-    if (Array.isArray(u) && Array.isArray(v) && u.length === v.length && u.every((e, i) => e === v[i])) {
-      continue;
-    }
+    // Lists can hold objects (a record's tracks, credits, run-outs). Both sides went
+    // through the same normaliser, so their keys come in the same order.
+    if (Array.isArray(u) && Array.isArray(v) && JSON.stringify(u) === JSON.stringify(v)) continue;
     return false;
   }
   return true;
