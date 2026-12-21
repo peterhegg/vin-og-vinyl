@@ -34,6 +34,13 @@ const NEW_IN_LIST = {
   [WINE_LIST.WISH]: { status: WINE_STATUS.WISH },
 };
 
+/**
+ * What an edit puts in the history entry: the wine without its label photo, which
+ * is a few hundred kilobytes and would be copied into session history on every
+ * edit (see useNav.js). The form reads the stored wine by id instead.
+ */
+const editRef = ({ labelImageBase64, ...wine }) => wine;
+
 const EMPTY_LIST = {
   [WINE_LIST.CELLAR]: "Ingen flasker i kjelleren. En vin kommer hit når den har minst én flaske.",
   [WINE_LIST.MINE]: "Ingen viner her ennå. En vin kommer hit når du har vurdert den eller åpnet en flaske.",
@@ -102,7 +109,7 @@ export default function WineScreen({
         wine={detailWine}
         onChangePhotos={(change) => db.changePhotos(detailWine.id, change)}
         onBack={onBack}
-        onEdit={() => onOpenForm({ initial: detailWine })}
+        onEdit={() => onOpenForm({ initial: editRef(detailWine) })}
         onDelete={async (id) => {
           await deleteWine(id);
           setDeletedId(id);
@@ -118,9 +125,14 @@ export default function WineScreen({
   }
 
   if (nav.form) {
+    // Editing: the wine as it is stored now, label photo included. The history
+    // entry carries no photo and may be an old snapshot (Forward, a reload).
+    const editId = nav.form.initial?.id;
+    if (editId && loading) return null;
+    const stored = editId ? wines.find((w) => w.id === editId) : null;
     return (
       <WineForm
-        initial={nav.form.initial}
+        initial={stored ?? nav.form.initial}
         wines={wines}
         onSave={save}
         onCancel={onBack}
