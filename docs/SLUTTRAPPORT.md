@@ -18,6 +18,8 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
   - **Tre vinlister** (O): Vinkjelleren, Dine viner og Ønskeliste. «Åpnet en flaske» teller ned og spør om vurdering. Gamle viner sorteres automatisk.
   - **Planlegg kvelden** (Q, R): egen fane «Kveld». Veiviser, gratisplan med tidslinje, servering, musikk og handleliste, og «Forbedre med AI» (maks 10 per dag og 40 per måned). Planen kan endres etterpå og lagres ikke. Butikklenker til Platekompaniet og Big Dipper.
   - **Spor og spilletid** (R, `6887864`): kveldsplanen bruker faktisk spilletid for plater med sporliste.
+  - **Filter-rullgardin** på Vinyl (T, `f371317`) og Vin (V, `598ada5`): «Filtrer på» med flervalg og antall; Platetilstand (vinyl) og Vurdering/Pris (vin) sist.
+  - **Egen adresse klargjort** (U): appen bygges for både gammel og ny adresse, ny adresse live, Worker godtar begge. Selve flyttingen gjør du (punkt 4).
   - **Sikkerhet og feil i runde 2** (S, `1e3e021`): 4 middels og 4 lave funn rettet, ingen kritiske eller høye. Rapport: `docs/analysis/S-kontroll.md`.
 
 ## Ikke testet
@@ -36,7 +38,7 @@ Kort status etter natta med økter (`docs/OKTPLAN.md`). Detaljer står i `docs/a
 1. Skanneren leser vinflasker på telefonen din. Skann en plate også; ta skjermbilde av «Diagnostikk» hvis den ikke leser.
 2. Test synk mellom to enheter: Mer → Del samlingen, og så Mer → Hent fra fil → Slå sammen på den andre.
 3. Legg inn Discogs-tokenet: Mer → Discogs-søk.
-4. Flytt appen til egen adresse (Q1-02). Den deler i dag lagring med Språkappen og Meditering. Billigst før samlingen er lagt inn.
+4. Flytt appen til egen adresse (Q1-02): ny adresse https://vin-og-vinyl.pages.dev/ er klar (`73f61d7`). Steg for steg i `docs/analysis/U-egen-adresse.md`: Cloudflare-token, prøve ny adresse på telefonen, slå på flyttemeldingen, flytte samlingen med sikkerhetskopi og legge inn Discogs-tokenet på nytt. Gammel adresse og gammel Worker er urørt.
 5. Selvhostede fonter (Lora og Google Sans Flex), så appen slipper å kontakte Google.
 6. Foto-gjenkjenning: Anthropic-konto, kreditt, `ANTHROPIC_API_KEY` som Worker-secret og ditt ja til deploy (se `docs/analysis/H-foto-synk.md`).
 7. Automatisk synk (trinn 2): ditt ja og en Worker-deploy.

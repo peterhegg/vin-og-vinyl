@@ -74,8 +74,8 @@ Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
 | R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | — | **ferdig** og publisert (`03e736d`, Worker deployet, 116 tester) |
 | S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | **ferdig** og publisert (`1e3e021`, Worker deployet, 127 tester); tre valg til deg (V-01 til V-03) |
 | T | Vinyl: rullgardin for filter (artist, sjanger, tiår; Platetilstand sist) | `local_0ac9807e-0944-4677-a83d-8c04a37340c5` | — | **ferdig** og publisert (`f371317`, 152 tester) |
-| U | Egen adresse for appen (Q1-02): utredning og forberedelser, ingen overgang | `local_21e5347d-69b6-4204-ae09-82376c200526` | — | **jobber** |
-| V | Vin: filter-rullgardin som på Vinyl | `local_ede9c5ff-907a-4d9e-b9ee-7659b1ec0038` | T | **jobber** |
+| U | Egen adresse for appen (Q1-02): utredning og forberedelser, ingen overgang | `local_21e5347d-69b6-4204-ae09-82376c200526` | — | **ferdig** (`73f61d7`, `b9015f9`): ny adresse live, flyttingen gjenstår hos deg |
+| V | Vin: filter-rullgardin som på Vinyl | `local_ede9c5ff-907a-4d9e-b9ee-7659b1ec0038` | T | **ferdig** og publisert (`598ada5`, 176 tester) |
 
 ## Styring
 
@@ -126,7 +126,7 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - Discogs-token i appen: Mer → Discogs-søk.
 - **Skanne en plate på telefonen** (vin leses). Leser den ikke: skjermbilde av «Diagnostikk».
 
-- Q1-02: flytte appen til egen adresse (deler i dag lagring med Språkappen og Meditering). Billigst før samlingen er lagt inn.
+- **Flytte til ny adresse** https://vin-og-vinyl.pages.dev/ (Q1-02, klar). Dine steg står i `docs/analysis/U-egen-adresse.md`: Cloudflare-token og `gh secret set CLOUDFLARE_API_TOKEN`, prøv ny adresse på telefonen, slå på flyttemeldingen, flytt samlingen med sikkerhetskopi, legg inn Discogs-token på nytt.
 
 - Foto-registrering (fra H): Anthropic-konto, kreditt og `ANTHROPIC_API_KEY` som Worker-secret, `@anthropic-ai/sdk`, deploy. Sjekk om Cloudflare-kontoen er Free eller Paid.
 - Automatisk synk (fra H): Worker-deploy og ditt ja.
@@ -182,3 +182,5 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-21 — Ny oppgave T fra deg: rullgardin med alle filtermåter på Vinyl-siden (artist, sjanger, tiår), Platetilstand sist, Samling/Ønskeliste-knappene beholdes. Egen økt (Sonnet 5.5, high) startet.
 - 2026-12-21 — T ferdig og kontrollert (`f371317`): rullgardin «Filtrer på» (Artist, Sjanger, Stil, Plateselskap, Format, Tiår, Platetilstand sist) med flervalg og antall. Ikke prøvd på telefon.
 - 2026-12-21 — Du sa ja til U (egen adresse) og V (Vin-filter). U forbereder bare; selve overgangen og alt som krever konto, domene eller DNS gjør du etter veiledning.
+- 2026-12-21 — V ferdig og kontrollert (`598ada5`): «Filtrer på» på Vin-siden (Type, Land, Region, Drue, Produsent, Leverandør, Årgang, Tiår; Vurdering og Pris sist), delt kode i `src/shared/facets.js`. 176 tester, Pages grønn.
+- 2026-12-21 — U ferdig og kontrollert (`73f61d7`, `b9015f9`): ny adresse https://vin-og-vinyl.pages.dev/ er live (manifest og start_url riktige), Worker godtar begge adresser, gammel adresse uendret. U opprettet Cloudflare Pages-prosjektet `vin-og-vinyl` i kontoen din og deployet første versjon. Automatisk oppdatering av ny adresse venter på `CLOUDFLARE_API_TOKEN`. Flyttemeldingen er av til du sier fra. Ikke prøvd på ekte telefon.
