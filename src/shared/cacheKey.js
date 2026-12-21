@@ -9,6 +9,7 @@ const PARAMS = {
   discogs_versions: ["page"],
   discogs_image: ["u"],
   vinmonopolet_barcode: ["ean"],
+  vinmonopolet_search: ["q"],
 };
 
 /** The query string a route's cache key uses: only its own parameters, in a fixed order, trimmed. */

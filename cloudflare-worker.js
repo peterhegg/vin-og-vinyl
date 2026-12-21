@@ -583,6 +583,7 @@ async function handle(request, env, ctx, cors) {
   }
 
   const isBarcode = route.name === "vinmonopolet_barcode";
+  const isWineSearch = route.name === "vinmonopolet_search";
   // Checked before the cache, so switching it off also hides what is cached.
   if (isBarcode && env.BARCODE_LOOKUP !== "on") return json({ error: "barcode_unsupported" }, 501, cors);
 
@@ -600,11 +601,13 @@ async function handle(request, env, ctx, cors) {
   // Bumped when the barcode answer gains fields, so older cached answers are not served.
   if (isBarcode) keyUrl.searchParams.set("v", "3");
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
-  if (isDiscogs || isBarcode) {
+  if (isDiscogs || isBarcode || isWineSearch) {
     // A cache that fails is a cache miss, not a failed search.
     const hit = await cache.match(cacheKey).catch(() => undefined);
     if (hit) {
       const headers = new Headers(hit.headers);
+      // The origin is this caller's, never the one that filled the cache.
+      headers.delete("Access-Control-Allow-Origin");
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
       headers.set("X-Proxy-Cache", "hit");
       return new Response(hit.body, { status: hit.status, headers });
@@ -614,6 +617,7 @@ async function handle(request, env, ctx, cors) {
   const store = (response, seconds) => {
     const copy = response.clone();
     const headers = new Headers(copy.headers);
+    headers.delete("Access-Control-Allow-Origin");
     headers.set("Cache-Control", `public, max-age=${seconds}`);
     ctx.waitUntil(
       cache.put(cacheKey, new Response(copy.body, { status: copy.status, headers })).catch(() => {})
@@ -641,7 +645,9 @@ async function handle(request, env, ctx, cors) {
           // token gate refusing the client.
           return upstreamFailure(res, cors);
         }
-        return json(projectVinmonopolet(await res.json()), 200, cors);
+        // Cached like the Discogs searches, so repeated searches spend the
+        // Vinmonopolet key once an hour, not once per call.
+        return store(json(projectVinmonopolet(await res.json()), 200, cors), CACHE_SECONDS.search);
       }
 
       case "vinmonopolet_barcode": {
