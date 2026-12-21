@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 
 # Each job names what it needs; nothing is granted workflow-wide.
+# Actions are pinned to a commit, not a tag that can be moved; Dependabot
+# (.github/dependabot.yml) proposes the updates.
 permissions: {}
 
 concurrency:
@@ -23,8 +25,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: 'npm'
@@ -53,11 +55,11 @@ jobs:
           # Empty until the repository variable MOVED_TO_URL is set: then this old
           # address shows "Appen har flyttet" with a backup button (task U).
           VITE_MOVED_TO: ${{ vars.MOVED_TO_URL }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: ./dist
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
   # The app's own origin (Q1-02, task U): the same code built for the root of
   # vin-og-vinyl.pages.dev. Kept apart from the job above, so GitHub Pages
@@ -72,19 +74,31 @@ jobs:
     env:
       CF_PROJECT: vin-og-vinyl
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: 'npm'
       - run: npm ci
+      # The same gates as the GitHub Pages job: this build ships to phones too.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Validate required secrets
+        run: |
+          if [ -z "$VITE_PROXY_URL" ] || [ -z "$VITE_APP_TOKEN" ]; then
+            echo "ERROR: VITE_PROXY_URL or VITE_APP_TOKEN secret is not set"
+            exit 1
+          fi
+        env:
+          VITE_PROXY_URL: ${{ secrets.VITE_PROXY_URL }}
+          VITE_APP_TOKEN: ${{ secrets.VITE_APP_TOKEN }}
       - run: npm run build
         env:
           APP_BASE: /
           VITE_PROXY_URL: ${{ secrets.VITE_PROXY_URL }}
           VITE_APP_TOKEN: ${{ secrets.VITE_APP_TOKEN }}
       # Holds the same files as the public site, nothing more.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cloudflare-pages-dist
           path: ./dist
