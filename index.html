@@ -7,8 +7,9 @@
       base-uri and form-action do not fall back to default-src, so they have to be
       named. frame-ancestors is deliberately absent: it is ignored in a meta CSP
       (it only works as a real header, which GitHub Pages cannot send), so listing
-      it bought nothing but a console warning on every load. There is no session
-      and no server-side action here that framing the page could abuse.
+      it bought nothing but a console warning on every load. Cloudflare Pages sends
+      it as a header (public/_headers); on GitHub Pages main.jsx refuses to render
+      the app inside a frame instead.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' %VITE_PROXY_URL% https://api.discogs.com https://world.openfoodfacts.org; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';" />
     <meta name="theme-color" content="#faf8f5" />
