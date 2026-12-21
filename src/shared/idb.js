@@ -113,6 +113,11 @@ export function openDB() {
         db.close();
         dbPromise = null;
       };
+      // The browser closed it (storage cleared, an iOS app put to sleep): the next
+      // call opens a new one instead of failing on a dead connection.
+      db.onclose = () => {
+        dbPromise = null;
+      };
       resolve(db);
     };
 
