@@ -17,6 +17,11 @@ export const MAX_AI_RECORDS = 60;
  * ids, and `idMap` translates the answer back. Notes, photos, shelf place, where
  * and for how much a thing was bought, barcodes and store ids are never included.
  */
+// Cut to the lengths the Worker keeps (eveningFrom), so a long hand-typed field
+// cannot push the request past the Worker's 60 kB ceiling and fail the whole plan.
+const cut = (value, max) => (typeof value === "string" ? value.slice(0, max) : value);
+const cutList = (list, count, max) => list.slice(0, count).map((v) => cut(v, max));
+
 export function buildAiRequest(rawAnswers, library, plan, edits, { year } = {}) {
   const a = resolveAnswers(rawAnswers);
   const E = normalizeEdits(edits);
@@ -29,15 +34,15 @@ export function buildAiRequest(rawAnswers, library, plan, edits, { year } = {}) 
     idMap.wines[id] = w.id;
     return {
       id,
-      name: w.name,
-      producer: w.producer,
-      type: w.type,
+      name: cut(w.name, 120),
+      producer: cut(w.producer, 80),
+      type: cut(w.type, 30),
       vintage: w.vintage,
-      country: w.country,
-      region: w.region,
-      grapes: w.grapes.slice(0, 6),
+      country: cut(w.country, 40),
+      region: cut(w.region, 60),
+      grapes: cutList(w.grapes, 6, 40),
       body: bodyOf(w) != null ? `Fylde ${bodyOf(w)} av 12` : "",
-      foodPairing: w.foodPairing,
+      foodPairing: cut(w.foodPairing, 120),
       myScore: w.myScore,
       bottles: w.quantity,
       drinkFrom: w.drinkFrom,
@@ -51,11 +56,11 @@ export function buildAiRequest(rawAnswers, library, plan, edits, { year } = {}) 
     idMap.records[id] = r.id;
     return {
       id,
-      artist: r.artist,
-      title: r.title,
+      artist: cut(r.artist, 80),
+      title: cut(r.title, 100),
       year: musicYear(r),
-      genres: r.genres.slice(0, 4),
-      styles: r.styles.slice(0, 5),
+      genres: cutList(r.genres, 4, 40),
+      styles: cutList(r.styles, 5, 40),
       sides: sidesOf(r).map((s) => s.minutes),
       myRating: r.myRating,
       owned: r.status === "owned",
