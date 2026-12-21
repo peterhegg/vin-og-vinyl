@@ -29,6 +29,10 @@ jobs:
           node-version: 20
           cache: 'npm'
       - run: npm ci
+      # Blocks a deploy on a known high or critical hole in what ships to the phone.
+      # Build tools are left out: they never reach the bundle.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Validate required secrets
         run: |
           if [ -z "$VITE_PROXY_URL" ]; then
