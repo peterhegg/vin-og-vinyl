@@ -119,7 +119,7 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 ## Venter på deg
 
 - **Prøv runde 2 på telefonen** (bilder, tre vinlister, «Planlegg kvelden»). Lukk appen helt og åpne den to ganger. Oppdater begge telefonene før du sender filer mellom dem.
-- Svar på tre valg fra S (V-01 til V-03) og om du vil ha «Hent spor og spilletid». Se `docs/SLUTTRAPPORT.md` punkt 12–13.
+- Svar på tre valg fra S (V-01 til V-03) Se `docs/SLUTTRAPPORT.md` punkt 13.
 - Discogs-token i appen: Mer → Discogs-søk.
 - **Skanne en plate på telefonen** (vin leses). Leser den ikke: skjermbilde av «Diagnostikk».
 
@@ -175,3 +175,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-20 — Du godkjente de reviderte skissene. «Kjør» sendt til R. S starter når R er ferdig og kontrollert.
 - 2026-12-20 — R ferdig og kontrollert: Pages grønn, 116 tester, Worker-rute `/evening/plan` har grenser 10/dag og 40/mnd, egen rate limit og Origin-sjekk. Ikke gjort: «Hent spor og spilletid» (spec 6b/25). S startet; får også 422-feilen i vinsøket (flerords).
 - 2026-12-20 — S ferdig og kontrollert (`1e3e021`): 127 tester, Pages grønn, Worker deployet. 8 funn rettet (vinsøk med mellomrom, cache-nøkkel, `/features`-grense, KI-budsjett gis tilbake ved avvisning, størrelsestak, stilnavn, dobbel lagring, tilgjengelighet). V-01 til V-03 venter på deg. Runde 2 er ferdig.
+- 2026-12-21 — «Hent spor og spilletid» ferdig og kontrollert (R, `6887864`): 136 tester, Pages grønn, Worker uendret. Ikke prøvd mot ekte Discogs. Ingen økter igjen; resten er dine punkter.
