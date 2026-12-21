@@ -3,3 +3,7 @@ dist
 .env
 .wrangler
 .DS_Store
+# Local secrets: every env variant and wrangler dev's vars, never the example.
+.env.*
+!.env.example
+.dev.vars*
