@@ -20,7 +20,7 @@ import {
 } from "../recordSchema.js";
 import { findDuplicateRecord, recordsOfAlbum } from "../../shared/localMatch.js";
 import { pressingFacts } from "../recordText.js";
-import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
+import { checkRange, checkYear, collectErrors, errorProps, unreadableNumbers } from "../../shared/validate.js";
 import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import Chip from "../../shared/components/Chip.jsx";
 import CommaListInput from "../../shared/components/CommaListInput.jsx";
@@ -143,7 +143,7 @@ export default function RecordForm({
 
   const submit = (e) => {
     e.preventDefault();
-    const found = validateRecord(record);
+    const found = { ...validateRecord(record), ...unreadableNumbers(e.currentTarget) };
     const fields = Object.keys(found);
     if (fields.length) {
       setErrors(found);
@@ -506,7 +506,9 @@ export default function RecordForm({
                   inputMode="numeric"
                   value={record.plays}
                   onChange={(e) => set({ plays: Math.max(0, Math.trunc(numOrNull(e.target.value) ?? 0)) })}
+                  {...errorProps(errors, "plays")}
                 />
+                <FieldError errors={errors} field="plays" />
               </div>
               <div className="field">
                 <label htmlFor="estimatedValueNOK">Antatt verdi (kr)</label>

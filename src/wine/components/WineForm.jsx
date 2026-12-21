@@ -11,7 +11,7 @@ import {
 } from "../wineSchema.js";
 import { wineListsText, wineTitle } from "../wineText.js";
 import { findDuplicateWine } from "../../shared/localMatch.js";
-import { checkRange, checkYear, collectErrors, errorProps } from "../../shared/validate.js";
+import { checkRange, checkYear, collectErrors, errorProps, unreadableNumbers } from "../../shared/validate.js";
 import { useSaveGuard } from "../../shared/useSaveGuard.js";
 import CommaListInput from "../../shared/components/CommaListInput.jsx";
 import Icon from "../../shared/components/Icon.jsx";
@@ -88,7 +88,7 @@ export default function WineForm({ initial, wines = [], onSave, onCancel, onOpen
 
   const submit = (e) => {
     e.preventDefault();
-    const found = validateWine(wine);
+    const found = { ...validateWine(wine), ...unreadableNumbers(e.currentTarget) };
     const fields = Object.keys(found);
     if (fields.length) {
       setErrors(found);

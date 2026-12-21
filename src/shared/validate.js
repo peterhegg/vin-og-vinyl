@@ -25,6 +25,22 @@ export function checkRange(value, { min = 0, max, what }) {
   return null;
 }
 
+/**
+ * Number fields the browser could not read. A type="number" input reports "" for
+ * text it cannot parse ("12,5" where only "." is accepted), so the state holds
+ * null while the field still shows what was typed, and the value would vanish on
+ * save. Keyed by input id, like the other errors.
+ */
+export function unreadableNumbers(form) {
+  const out = {};
+  for (const el of form?.elements ?? []) {
+    if (el.type === "number" && el.id && el.validity?.badInput) {
+      out[el.id] = "Ikke et tall vi kan lese. Prøv med punktum som desimaltegn, f.eks. 12.5.";
+    }
+  }
+  return out;
+}
+
 /** Drop the nulls: `{ field: message }` for the fields that failed. */
 export function collectErrors(checks) {
   const out = {};
