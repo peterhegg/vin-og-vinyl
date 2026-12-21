@@ -6,7 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { failure } from "../shared/anthropicFailure.js";
 
-const DEFAULT_MODEL = "claude-opus-5-5";
+const DEFAULT_MODEL = "claude-sonnet-5-6";
 export const MAX_BODY_BYTES = 60_000;
 const MAX_TOKENS = 8000; // thinking included
 const TIMEOUT_MS = 60_000;
@@ -200,6 +200,8 @@ export async function improvePlan(request, env) {
   }
   if (response.stop_reason === "refusal") return { status: 502, body: { error: "evening_refused" } };
   if (response.stop_reason === "max_tokens") return { status: 502, body: { error: "evening_incomplete" } };
+  // The output never matched the schema: discard it, even if it happens to parse.
+  if (response.stop_reason === "schema_enforcement_failed") return { status: 502, body: { error: "evening_incomplete" } };
   let data;
   try {
     data = JSON.parse(response.content.filter((b) => b.type === "text").map((b) => b.text).join(""));

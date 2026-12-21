@@ -69,7 +69,7 @@ test("reads the record from the photos, with the key only going to Anthropic", a
   assert.equal(res.seen.length, 1);
   assert.match(res.seen[0].url, /^https:\/\/api\.anthropic\.com\/v1\/messages/);
   const sent = JSON.parse(res.seen[0].init.body);
-  assert.equal(sent.model, "claude-opus-5-5");
+  assert.equal(sent.model, "claude-opus-5-6");
   assert.equal(sent.fallbacks, "default");
   assert.equal(sent.output_config.format.type, "json_schema");
   assert.equal(sent.messages[0].content[0].source.data, PHOTO);
@@ -119,6 +119,7 @@ test("names a refusal, a bad key and an empty account", async () => {
     });
   const cases = [
     [() => message([], { stop_reason: "refusal" }), 502, "vision_refused"],
+    [() => message([{ type: "text", text: "{}" }], { stop_reason: "schema_enforcement_failed" }), 502, "vision_incomplete"],
     [apiError(401, "authentication_error", "invalid x-api-key"), 502, "vision_auth"],
     [apiError(400, "invalid_request_error", "Your credit balance is too low"), 502, "vision_no_credit"],
     [apiError(529, "overloaded_error", "Overloaded"), 502, "upstream_error"],

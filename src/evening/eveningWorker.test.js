@@ -86,7 +86,7 @@ test("improves the plan: only sent ids come back, the key goes only to Anthropic
   assert.equal(res.seen.length, 1);
   assert.match(res.seen[0].url, /^https:\/\/api\.anthropic\.com\/v1\/messages/);
   const sent = JSON.parse(res.seen[0].init.body);
-  assert.equal(sent.model, "claude-opus-5-5");
+  assert.equal(sent.model, "claude-sonnet-5-6");
   assert.equal(sent.max_tokens, 8000);
   assert.equal(sent.output_config.effort, "low");
   assert.equal(sent.fallbacks, "default");
@@ -161,6 +161,7 @@ test("names a refusal, a bad key and an empty account", async () => {
   const cases = [
     [() => message("", { stop_reason: "refusal" }), 502, "evening_refused"],
     [() => message("{", { stop_reason: "max_tokens" }), 502, "evening_incomplete"],
+    [() => message("{}", { stop_reason: "schema_enforcement_failed" }), 502, "evening_incomplete"],
     [apiError(401, "authentication_error", "invalid x-api-key"), 502, "evening_auth"],
     [apiError(400, "invalid_request_error", "Your credit balance is too low"), 502, "evening_no_credit"],
     [apiError(529, "overloaded_error", "Overloaded"), 502, "upstream_error"],

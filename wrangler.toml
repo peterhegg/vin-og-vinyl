@@ -18,13 +18,13 @@ BARCODE_LOOKUP = "on"
 VISION_LOOKUP = "on"
 VISION_DAILY_LIMIT = "20"
 VISION_MONTHLY_LIMIT = "150"
-VISION_MODEL = "claude-opus-5-5"
+VISION_MODEL = "claude-opus-5-6"
 # "Forbedre med AI" on the evening plan (POST /evening/plan). Same key as the photo
 # lookup, but its own caps: 10 plans a day and 40 a month, counted apart.
 EVENING_AI = "on"
 EVENING_DAILY_LIMIT = "10"
 EVENING_MONTHLY_LIMIT = "40"
-EVENING_MODEL = "claude-opus-5-5"
+EVENING_MODEL = "claude-sonnet-5-6"
 
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put VINMONOPOLET_KEY

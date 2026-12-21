@@ -5,7 +5,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { failure } from "../shared/anthropicFailure.js";
 
-const DEFAULT_MODEL = "claude-opus-5-5";
+const DEFAULT_MODEL = "claude-opus-5-6";
 export const MAX_PHOTOS = 3;
 export const MAX_PHOTO_CHARS = 2_000_000; // base64, about 1.5 MB of JPEG
 export const MAX_BODY_BYTES = MAX_PHOTOS * MAX_PHOTO_CHARS + 1000;
@@ -76,6 +76,8 @@ export async function readPhotos(images, env) {
 
   if (response.stop_reason === "refusal") return { status: 502, body: { error: "vision_refused" } };
   if (response.stop_reason === "max_tokens") return { status: 502, body: { error: "vision_incomplete" } };
+  // The output never matched the schema: discard it, even if it happens to parse.
+  if (response.stop_reason === "schema_enforcement_failed") return { status: 502, body: { error: "vision_incomplete" } };
   let data;
   try {
     data = JSON.parse(response.content.filter((b) => b.type === "text").map((b) => b.text).join(""));

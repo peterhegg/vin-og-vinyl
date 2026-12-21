@@ -18,10 +18,10 @@
  *   BARCODE_LOOKUP     "on" enables GET /barcode; anything else answers 501
  *   VISION_LOOKUP      "on" enables POST /vision/record, if the key is set too
  *   VISION_DAILY_LIMIT, VISION_MONTHLY_LIMIT  hard caps on paid lookups (20 and 150)
- *   VISION_MODEL       Claude model for the lookup (default claude-opus-5-5)
+ *   VISION_MODEL       Claude model for the lookup (default claude-opus-5-6)
  *   EVENING_AI         "on" enables POST /evening/plan ("Forbedre med AI"), if the key is set too
  *   EVENING_DAILY_LIMIT, EVENING_MONTHLY_LIMIT  hard caps on paid plans (10 and 40), counted apart
- *   EVENING_MODEL      Claude model for the plan (default claude-opus-5-5)
+ *   EVENING_MODEL      Claude model for the plan (default claude-sonnet-5-6)
  *
  * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH, RL_VISION, RL_EVENING — per-IP
  * budgets. With the VISION_BUDGET Durable Object (the caps above) they are what limits

@@ -257,7 +257,9 @@ wrangler secret put ANTHROPIC_API_KEY
 
 5. Lukk appen og åpne den igjen.
 
-**Kostnad (anslag):** 15–20 øre per bilde med `claude-opus-5-5`, under 1 øre med
+**Lagring:** Opus 5.6 krever at Anthropic lagrer data fra kallet i 30 dager.
+
+**Kostnad (anslag):** 15–20 øre per bilde med `claude-opus-5-6` (samme pris som 5.5), under 1 øre med
 `claude-haiku-5-5` (bytt `VISION_MODEL` i `wrangler.toml`).
 
 **Tak:** app-nøkkelen ligger åpent i bundelen, så andre kan i prinsippet kalle ruten. Derfor
