@@ -187,7 +187,9 @@ export async function verifySuggestions(suggestions, search) {
       let hits = [];
       try {
         hits = await search(q);
-      } catch {
+      } catch (e) {
+        // Cancelled: stop checking, not "no match".
+        if (e?.name === "AbortError") throw e;
         hits = [];
       }
       for (const hit of hits) {

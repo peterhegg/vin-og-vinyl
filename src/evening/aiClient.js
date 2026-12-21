@@ -22,7 +22,11 @@ export async function improveWithAi({ answers, library, plan, edits, year, signa
   const picks = applyAiResponse(answer, idMap, library, answers);
   if (!picks) return null;
   const wantsNew = resolveAnswers(answers).wineSources.newAtVinmonopolet;
-  const { found, dropped } = wantsNew ? await verifySuggestions(picks.suggestions, searchVinmonopolet) : { found: [], dropped: 0 };
+  const { found, dropped } = wantsNew
+    ? await verifySuggestions(picks.suggestions, (term) => searchVinmonopolet(term, signal))
+    : { found: [], dropped: 0 };
+  // Closed while the suggestions were being checked: the plan stays as it was.
+  signal?.throwIfAborted();
   return { ...picks, suggestions: found, dropped };
 }
 
