@@ -74,7 +74,7 @@ export default function ExportImport({ wines, records, onImported, status }) {
     setResult(null);
     setBusy("export");
     try {
-      await exportBackup({ wines, records });
+      await exportBackup();
     } catch {
       setResult({ error: "export_failed" });
     } finally {
@@ -102,7 +102,7 @@ export default function ExportImport({ wines, records, onImported, status }) {
     setShare(null);
     setBusy("share");
     try {
-      const blob = await createBackupBlob({ wines, records });
+      const blob = await createBackupBlob();
       const file = shareableFile(blob);
       if (file) await sendFile(file);
       else {
@@ -145,9 +145,9 @@ export default function ExportImport({ wines, records, onImported, status }) {
   const confirmImport = async () => {
     setBusy("import");
     let safetyFailed = false;
-    const saveSafetyCopy = async (current) => {
+    const saveSafetyCopy = async () => {
       try {
-        saveBlob(await createBackupBlob(current), backupFilename(new Date(), "for-import"));
+        saveBlob(await createBackupBlob(), backupFilename(new Date(), "for-import"));
       } catch (e) {
         safetyFailed = true;
         throw e;

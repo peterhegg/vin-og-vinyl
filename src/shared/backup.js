@@ -108,7 +108,7 @@ async function readCovers(db, ids) {
  * batch, so the JS heap only ever holds one window of the file at a time — the rest
  * is already in browser-managed (disk-backed) blob storage.
  */
-export async function createBackupBlob({ wines = [], records = [] } = {}) {
+export async function createBackupBlob() {
   let blob = new Blob([], { type: MIME });
   let parts = [];
 
@@ -118,8 +118,16 @@ export async function createBackupBlob({ wines = [], records = [] } = {}) {
     parts = [];
   };
 
+  // Read from the database, not from what a screen holds: a list that failed to
+  // load, or another tab's newer writes, must not leave entries out of the file.
+  // One transaction, so entries and tombstones are from the same moment.
   const db = await openDB();
-  const tombstones = await reqToPromise(getStore(db, STORE.TOMBSTONES).getAll());
+  const { stores } = getStores(db, [STORE.WINES, STORE.RECORDS, STORE.TOMBSTONES]);
+  const [wines, records, tombstones] = await Promise.all([
+    reqToPromise(stores[STORE.WINES].getAll()),
+    reqToPromise(stores[STORE.RECORDS].getAll()),
+    reqToPromise(stores[STORE.TOMBSTONES].getAll()),
+  ]);
   let deviceId = null;
   try {
     deviceId = await getDeviceId();
@@ -212,9 +220,9 @@ export function saveBlob(blob, filename) {
  * Export both collections to a downloaded file. Returns the filename.
  * Also records the export, which resets the backup reminder (backupStatus.js).
  */
-export async function exportBackup({ wines, records }) {
+export async function exportBackup() {
   const filename = backupFilename();
-  saveBlob(await createBackupBlob({ wines, records }), filename);
+  saveBlob(await createBackupBlob(), filename);
   markExported();
   requestPersistentStorage();
   return filename;

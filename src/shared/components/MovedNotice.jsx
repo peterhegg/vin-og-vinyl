@@ -21,7 +21,7 @@ export default function MovedNotice({ wines, records }) {
     setBusy(true);
     setState(null);
     try {
-      await exportBackup({ wines, records });
+      await exportBackup();
       setState("saved");
     } catch {
       setState("failed");

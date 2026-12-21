@@ -30,7 +30,7 @@ export default function BackupReminder({ wines, records }) {
     setBusy(true);
     setFailed(false);
     try {
-      await exportBackup({ wines, records }); // resets the reminder
+      await exportBackup(); // resets the reminder
     } catch {
       setFailed(true);
     } finally {
