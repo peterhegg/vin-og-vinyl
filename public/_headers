@@ -1,0 +1,12 @@
+# Response headers for Cloudflare Pages (vin-og-vinyl.pages.dev). GitHub Pages
+# cannot send headers and serves this file as plain text, which is harmless.
+#
+# The full CSP stays in index.html's meta tag (it needs the build-time proxy URL).
+# A second policy here only adds what a meta tag cannot carry: frame-ancestors.
+# Two policies apply together, so this one narrows nothing else.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
