@@ -6,6 +6,7 @@
 // a facet); different facets must all match (AND between facets).
 
 import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
+import { facetText as text, facetTextList as textList, matchesFacets, countFacetValues, byLabel } from "../shared/facets.js";
 import { musicYear, GOLDMINE_RANK } from "./recordSchema.js";
 
 /** Filter value for records without a year. */
@@ -18,9 +19,6 @@ export function decadeOf(record) {
   const y = musicYear(record);
   return y == null ? UNKNOWN_DECADE : Math.floor(y / 10) * 10;
 }
-
-const text = (v) => (typeof v === "string" ? v.trim() : "");
-const textList = (list) => (Array.isArray(list) ? list : []).map(text).filter(Boolean);
 
 /**
  * The facets a user can filter on, in the order the dropdown lists them.
@@ -36,8 +34,6 @@ export const FACETS = [
 ];
 
 export const FACET_KEYS = FACETS.map((f) => f.key);
-
-const keyOf = (v) => (typeof v === "number" ? v : fold(v));
 
 /** Everything the free-text search looks through, folded (K-08). */
 export function recordSearchText(r) {
@@ -58,13 +54,7 @@ export function recordSearchText(r) {
 export function recordMatches(record, filters = {}, skip = null) {
   const { status, condition, search } = filters;
   if (status && record.status !== status) return false;
-  for (const facet of FACETS) {
-    if (facet.key === skip) continue;
-    const picked = filters[facet.key];
-    if (!picked || picked.length === 0) continue;
-    const have = new Set(facet.valuesOf(record).map(keyOf));
-    if (!picked.some((p) => have.has(keyOf(p)))) return false;
-  }
+  if (!matchesFacets(record, FACETS, filters, skip)) return false;
   if (condition) {
     const rank = GOLDMINE_RANK[record.mediaCondition];
     if (rank == null || rank > GOLDMINE_RANK[condition]) return false;
@@ -81,33 +71,15 @@ export function recordMatches(record, filters = {}, skip = null) {
  * @returns {{ value: string|number, label: string, count: number }[]}
  */
 export function facetOptions(records, filters, facetKey) {
-  const facet = FACETS.find((f) => f.key === facetKey);
-  if (!facet) return [];
-  const byKey = new Map();
-  const add = (value, count) => {
-    const k = keyOf(value);
-    const hit = byKey.get(k);
-    if (hit) hit.count += count;
-    else byKey.set(k, { value, label: facetKey === "decades" ? decadeLabel(value) : value, count });
-  };
-  for (const r of records) {
-    if (!recordMatches(r, filters, facetKey)) continue;
-    // A record counts once per value, even if it lists the same one twice.
-    const seen = new Set();
-    for (const v of facet.valuesOf(r)) {
-      const k = keyOf(v);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      add(v, 1);
-    }
-  }
-  for (const p of filters[facetKey] || []) {
-    if (!byKey.has(keyOf(p))) add(p, 0);
-  }
-  const out = [...byKey.values()];
-  if (facetKey === "decades") {
-    const rank = (v) => (v.value === UNKNOWN_DECADE ? -Infinity : v.value);
-    return out.sort((a, b) => rank(b) - rank(a));
-  }
-  return out.sort((a, b) => a.label.localeCompare(b.label, "no", { sensitivity: "base" }));
+  const isDecade = facetKey === "decades";
+  const rank = (v) => (v.value === UNKNOWN_DECADE ? -Infinity : v.value);
+  return countFacetValues({
+    records,
+    facets: FACETS,
+    filters,
+    facetKey,
+    matches: recordMatches,
+    labelOf: isDecade ? decadeLabel : undefined,
+    compare: isDecade ? (a, b) => rank(b) - rank(a) : byLabel,
+  });
 }

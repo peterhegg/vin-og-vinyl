@@ -1,7 +1,10 @@
-import { WINE_TYPES } from "../wineSchema.js";
+import { useState } from "react";
 import { SORT } from "../useWineDB.js";
+import { WINE_FACETS, wineFacetOptions, vintageLabel, decadeLabel, SCORE_STEPS, PRICE_STEPS } from "../wineFacets.js";
+import { formatKr } from "../../shared/format.js";
 import Chip from "../../shared/components/Chip.jsx";
 import ChipGroup from "../../shared/components/ChipGroup.jsx";
+import FacetPicker from "../../shared/components/FacetPicker.jsx";
 
 export const WINE_SORT_OPTIONS = [
   { value: SORT.NEWEST, label: "Sist lagt til" },
@@ -10,13 +13,10 @@ export const WINE_SORT_OPTIONS = [
   { value: SORT.NAME_ASC, label: "Navn A–Å" },
 ];
 
-const TEXT_FILTERS = [
-  { key: "country", label: "Land" },
-  { key: "region", label: "Region" },
-  { key: "grape", label: "Drue" },
-  { key: "producer", label: "Produsent" },
-  { key: "supplier", label: "Leverandør" },
-];
+// The thresholds are last in the dropdown, after every facet: a limit, not a set of values.
+const SCORE = "minScore";
+const PRICE = "maxPrice";
+const THRESHOLD_LABEL = { [SCORE]: "Vurdering", [PRICE]: "Pris" };
 
 /**
  * The filters in use, as removable chips for the list's control row. The list
@@ -24,18 +24,46 @@ const TEXT_FILTERS = [
  */
 export function appliedWineFilters(filters, set) {
   const out = [];
-  if (filters.type) out.push({ key: "type", label: filters.type, clear: () => set({ type: undefined }) });
   if (filters.wantAgain) {
     out.push({ key: "wantAgain", label: "Vil ha igjen", clear: () => set({ wantAgain: undefined }) });
   }
-  for (const { key, label } of TEXT_FILTERS) {
-    if (filters[key]) out.push({ key, label: `${label}: ${filters[key]}`, clear: () => set({ [key]: undefined }) });
+  for (const { key, label } of WINE_FACETS) {
+    const picked = filters[key];
+    if (!picked || picked.length === 0) continue;
+    const shownValue = (v) => (key === "vintages" ? vintageLabel(v) : key === "decades" ? decadeLabel(v) : v);
+    const what = picked.length === 1 ? shownValue(picked[0]) : `${picked.length} valgt`;
+    out.push({ key, label: `${label}: ${what}`, clear: () => set({ [key]: undefined }) });
+  }
+  if (filters.minScore != null) {
+    out.push({ key: SCORE, label: `Vurdering minst ${filters.minScore}`, clear: () => set({ minScore: undefined }) });
+  }
+  if (filters.maxPrice != null) {
+    out.push({ key: PRICE, label: `Pris opptil ${formatKr(filters.maxPrice)}`, clear: () => set({ maxPrice: undefined }) });
   }
   return out;
 }
 
-/** Body of the filter sheet for wines. Wine fields; the sheet is shared (ADR-5). */
-export default function WineFilters({ filters, set }) {
+/**
+ * Body of the filter sheet for wines. Wine fields; the sheet is shared (ADR-5).
+ * `wines` are the wines of the list on show, so counts match what "Vis" gives.
+ */
+export default function WineFilters({ filters, set, wines }) {
+  const firstPicked =
+    WINE_FACETS.find((f) => filters[f.key]?.length)?.key ??
+    (filters.minScore != null ? SCORE : filters.maxPrice != null ? PRICE : null);
+  const [dim, setDim] = useState(firstPicked ?? WINE_FACETS[0].key);
+
+  const facet = WINE_FACETS.find((f) => f.key === dim);
+  const options = facet ? wineFacetOptions(wines, filters, dim) : [];
+  const picked = facet ? filters[dim] || [] : [];
+
+  const toggle = (value) => {
+    const next = picked.includes(value) ? picked.filter((v) => v !== value) : [...picked, value];
+    set({ [dim]: next.length ? next : undefined });
+  };
+  const suffix = (key) => (filters[key]?.length ? ` (${filters[key].length})` : "");
+  const number = (v) => (v === "" ? undefined : Number(v));
+
   return (
     <>
       <ChipGroup title="Merket" options={[]}>
@@ -43,25 +71,68 @@ export default function WineFilters({ filters, set }) {
           Vil ha igjen
         </Chip>
       </ChipGroup>
-      <ChipGroup
-        title="Type"
-        value={filters.type}
-        onChange={(type) => set({ type })}
-        options={WINE_TYPES.map((t) => ({ value: t, label: t }))}
-      />
-      <div className="cols-2">
-        {TEXT_FILTERS.map(({ key, label }) => (
-          <div className="field" key={key}>
-            <label htmlFor={`filter-${key}`}>{label}</label>
-            <input
-              id={`filter-${key}`}
-              value={filters[key] || ""}
-              autoComplete="off"
-              onChange={(e) => set({ [key]: e.target.value || undefined })}
-            />
-          </div>
-        ))}
+
+      <div className="field">
+        <label htmlFor="filter-by">Filtrer på</label>
+        <select id="filter-by" value={dim} onChange={(e) => setDim(e.target.value)}>
+          {WINE_FACETS.map((f) => (
+            <option key={f.key} value={f.key}>
+              {f.label}
+              {suffix(f.key)}
+            </option>
+          ))}
+          <option value={SCORE}>
+            {THRESHOLD_LABEL[SCORE]}
+            {filters.minScore != null ? ` (${filters.minScore})` : ""}
+          </option>
+          <option value={PRICE}>
+            {THRESHOLD_LABEL[PRICE]}
+            {filters.maxPrice != null ? ` (${filters.maxPrice})` : ""}
+          </option>
+        </select>
       </div>
+
+      {dim === SCORE && (
+        <div className="field">
+          <label htmlFor="filter-score">Vurdering, minst</label>
+          <select
+            id="filter-score"
+            value={filters.minScore ?? ""}
+            onChange={(e) => set({ minScore: number(e.target.value) })}
+          >
+            <option value="">Alle</option>
+            {SCORE_STEPS.map((n) => (
+              <option key={n} value={n}>
+                {n} av 10
+              </option>
+            ))}
+          </select>
+          <p className="hint">Viner uten din vurdering skjules når du velger en grense.</p>
+        </div>
+      )}
+
+      {dim === PRICE && (
+        <div className="field">
+          <label htmlFor="filter-price">Pris, høyst</label>
+          <select
+            id="filter-price"
+            value={filters.maxPrice ?? ""}
+            onChange={(e) => set({ maxPrice: number(e.target.value) })}
+          >
+            <option value="">Alle</option>
+            {PRICE_STEPS.map((n) => (
+              <option key={n} value={n}>
+                {formatKr(n)}
+              </option>
+            ))}
+          </select>
+          <p className="hint">Viner uten registrert pris skjules når du velger en grense.</p>
+        </div>
+      )}
+
+      {facet && (
+        <FacetPicker key={dim} label={facet.label} options={options} picked={picked} onToggle={toggle} unit="viner" />
+      )}
     </>
   );
 }

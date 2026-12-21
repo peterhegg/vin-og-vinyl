@@ -5,7 +5,7 @@ import { dbGetPhotos, deleteWithPhotos } from "../shared/photoStore.js";
 import { openDB, reqToPromise, commitStores, getStore, STORE, tombstone } from "../shared/idb.js";
 import { markCollectionChanged } from "../shared/backupStatus.js";
 import { nextStamp, observeRows } from "../shared/syncMeta.js";
-import { foldText as fold, matchesAllWords } from "../shared/localMatch.js";
+import { wineMatches } from "./wineFacets.js";
 
 // The database itself is owned by src/shared/idb.js — name, version and upgrade
 // ladder live there so the wine and vinyl hooks can never disagree (ADR-3).
@@ -78,45 +78,15 @@ export const SORT = {
 
 const norm = (s) => (s ?? "").toString().toLowerCase().trim();
 
-/** Everything the free-text search looks through, folded (K-08). */
-export function wineSearchText(w) {
-  return [
-    w.name, w.producer, w.supplier, w.country, w.region, w.subregion, w.type,
-    w.vintage, w.cellarLocation, w.barcode, w.myNotes, ...(w.grapes || []),
-  ]
-    .map(fold)
-    .join(" ");
-}
-
+/**
+ * The wines that pass `filters` (see wineFacets.js), in `sort` order. `list`
+ * limits the result to one of the three wine lists.
+ */
 export function filterAndSortWines(wines, filters = {}) {
-  const {
-    list,
-    type,
-    country,
-    region,
-    grape,
-    producer,
-    supplier,
-    wantAgain,
-    search,
-    sort = SORT.NEWEST,
-  } = filters;
+  const { list, sort = SORT.NEWEST } = filters;
 
   // Matching folds case and accents ("rose" finds "Rosévin"); sorting keeps them.
-  let out = wines.filter((w) => {
-    if (list && !isInList(w, list)) return false;
-    if (type && w.type !== type) return false;
-    if (wantAgain && !w.wantAgain) return false;
-    if (country && !fold(w.country).includes(fold(country))) return false;
-    if (region && !(fold(w.region).includes(fold(region)) || fold(w.subregion).includes(fold(region)))) return false;
-    if (producer && !fold(w.producer).includes(fold(producer))) return false;
-    if (supplier && !fold(w.supplier).includes(fold(supplier))) return false;
-    if (grape && !w.grapes.some((g) => fold(g).includes(fold(grape)))) return false;
-    if (search) {
-      if (!matchesAllWords(wineSearchText(w), search)) return false;
-    }
-    return true;
-  });
+  let out = wines.filter((w) => (!list || isInList(w, list)) && wineMatches(w, filters));
 
   out = out.slice().sort((a, b) => {
     switch (sort) {

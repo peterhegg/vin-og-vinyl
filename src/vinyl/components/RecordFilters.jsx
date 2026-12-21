@@ -3,7 +3,7 @@ import { SORT } from "../useRecordDB.js";
 import { RECORD_STATUS, RECORD_STATUS_LABEL, GOLDMINE, GOLDMINE_LABEL } from "../recordSchema.js";
 import { FACETS, facetOptions, decadeLabel } from "../recordFacets.js";
 import ChipGroup from "../../shared/components/ChipGroup.jsx";
-import { foldText } from "../../shared/localMatch.js";
+import FacetPicker from "../../shared/components/FacetPicker.jsx";
 
 export const RECORD_SORT_OPTIONS = [
   { value: SORT.NEWEST, label: "Sist lagt til" },
@@ -17,9 +17,6 @@ export const RECORD_SORT_OPTIONS = [
 // Media condition is last in the dropdown, after every facet.
 const CONDITION = "condition";
 const CONDITION_LABEL = "Platetilstand";
-
-// Lists longer than this get a search box of their own.
-const SEARCH_FROM = 12;
 
 /**
  * The filters in use, as removable chips for the list's control row. The wish
@@ -46,17 +43,11 @@ export function appliedRecordFilters(filters, set) {
 export default function RecordFilters({ filters, set, records }) {
   const firstPicked = FACETS.find((f) => filters[f.key]?.length)?.key ?? (filters.condition ? CONDITION : null);
   const [dim, setDim] = useState(firstPicked ?? FACETS[0].key);
-  const [find, setFind] = useState("");
 
   const facet = FACETS.find((f) => f.key === dim);
   const options = facet ? facetOptions(records, filters, dim) : [];
   const picked = facet ? filters[dim] || [] : [];
-  const shown = find ? options.filter((o) => foldText(o.label).includes(foldText(find))) : options;
 
-  const choose = (key) => {
-    setDim(key);
-    setFind("");
-  };
   const toggle = (value) => {
     const next = picked.includes(value) ? picked.filter((v) => v !== value) : [...picked, value];
     set({ [dim]: next.length ? next : undefined });
@@ -77,7 +68,7 @@ export default function RecordFilters({ filters, set, records }) {
 
       <div className="field">
         <label htmlFor="filter-by">Filtrer på</label>
-        <select id="filter-by" value={dim} onChange={(e) => choose(e.target.value)}>
+        <select id="filter-by" value={dim} onChange={(e) => setDim(e.target.value)}>
           {FACETS.map((f) => (
             <option key={f.key} value={f.key}>
               {f.label}
@@ -110,40 +101,14 @@ export default function RecordFilters({ filters, set, records }) {
       )}
 
       {facet && (
-        <fieldset className="facet">
-          <legend className="sr-only">{facet.label}</legend>
-          {options.length > SEARCH_FROM && (
-            <div className="field">
-              <label htmlFor="facet-find">Søk i {facet.label.toLowerCase()}</label>
-              <input
-                id="facet-find"
-                type="search"
-                value={find}
-                autoComplete="off"
-                onChange={(e) => setFind(e.target.value)}
-              />
-            </div>
-          )}
-          {options.length === 0 ? (
-            <p className="hint">Ingen {facet.label.toLowerCase()} å velge blant med disse filtrene.</p>
-          ) : shown.length === 0 ? (
-            <p className="hint">Ingen treff.</p>
-          ) : (
-            <ul className="facet-list">
-              {shown.map((o) => (
-                <li key={String(o.value)}>
-                  <label className="check-row">
-                    <input type="checkbox" checked={picked.includes(o.value)} onChange={() => toggle(o.value)} />
-                    <span className="facet-name">{o.label}</span>
-                    <span className="facet-count soft" aria-label={`${o.count} plater`}>
-                      {o.count}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-        </fieldset>
+        <FacetPicker
+          key={dim}
+          label={facet.label}
+          options={options}
+          picked={picked}
+          onToggle={toggle}
+          unit="plater"
+        />
       )}
     </>
   );

@@ -186,7 +186,7 @@ export default function WineScreen({
           sort={filters.sort}
           sortOptions={WINE_SORT_OPTIONS}
           onSort={(sort) => set({ sort })}
-          filterFields={<WineFilters filters={filters} set={set} />}
+          filterFields={<WineFilters filters={filters} set={set} wines={wines.filter((w) => isInList(w, list))} />}
           resultLabel={`Vis ${count(visible.length)}`}
         />
       )}
