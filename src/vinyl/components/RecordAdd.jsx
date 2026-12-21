@@ -68,6 +68,16 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   // What was read off the photos, and the state of that lookup.
   const [seen, setSeen] = useState(add?.seen ?? null);
   const [photo, setPhoto] = useState({ available: false, busy: false, error: null });
+  // Bumped by every lookup the user starts by hand, so a photo answer that arrives
+  // afterwards does not run its own Discogs search over theirs.
+  const userLookup = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // The photos that were read, as data URLs: the front of the sleeve can be the cover.
   const [photoUrls, setPhotoUrls] = useState([]);
 
@@ -116,6 +126,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   useEffect(() => (listingVersions ? onBackPress(() => setVersions(null)) : undefined), [listingVersions]);
 
   const searchText = (q, kind = by) => {
+    userLookup.current += 1;
     // The long number printed by the catalog number is the barcode, also on
     // sleeves that carry no bars.
     const digits = q.replace(/[\s-]/g, "");
@@ -139,7 +150,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   };
 
   // Own records first; only an unknown code costs a Discogs lookup.
-  // Resolves to "owned", the Discogs hits, or null when Discogs refused.
+  // Resolves to "owned", the Discogs hits, null when Discogs refused, or false
+  // when a newer lookup cancelled this one.
   const handleBarcode = async (code) => {
     setNotFound(false);
     closeLists();
@@ -148,6 +160,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     setLookup({ kind: "scan", ean: code });
     if (recordsByBarcode(records, code).length) return "owned";
     const hits = await lookupByBarcode(code);
+    if (hits === false) return false;
     if (!hits?.length) setNotFound(true);
     return hits;
   };
@@ -160,7 +173,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     if (code) {
       onRemember({ ean: code, term: null });
       const found = await handleBarcode(code);
-      if (found === "owned" || found === null) return;
+      if (found === "owned" || found === null || found === false) return;
       if (found.length) {
         open(found[0]);
         return;
@@ -179,7 +192,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       setNotFound(false);
       setLookup({ kind: "text", term: value });
       const hits = await search(value, kind);
-      if (hits === null) return;
+      // Refused, or the user started a lookup of their own meanwhile.
+      if (hits === null || hits === false) return;
       if (hits.length) {
         if (kind === "catno" || hits.length === 1) open(hits[0]);
         return;
@@ -191,6 +205,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   // `photoCode` is a barcode the scanner already found in the photo.
   const identify = async (urls, photoCode = null) => {
     setPhoto((p) => ({ ...p, busy: true, error: null }));
+    const lookupBefore = userLookup.current;
     let record;
     try {
       ({ record } = await proxyPost("vision/record", { images: urls.map(photoData) }));
@@ -198,6 +213,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
       setPhoto((p) => ({ ...p, busy: false, error: photoErrorText(e) }));
       return;
     }
+    // The screen was left meanwhile: its history entry is no longer this one.
+    if (!mounted.current) return;
     setPhoto((p) => ({ ...p, busy: false }));
     if (!record?.isRecord) {
       setPhoto((p) => ({ ...p, error: "Fant ingen plate på bildene." }));
@@ -207,6 +224,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     setPhotoUrls(urls);
     onRemember({ seen: record });
     setRound((n) => n + 1);
+    if (userLookup.current !== lookupBefore) return;
     await findOnDiscogs(record, photoCode);
   };
 

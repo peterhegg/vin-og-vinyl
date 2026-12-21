@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { proxyJson, proxyBlob } from "../shared/proxyClient.js";
 import { searchErrorKind } from "../shared/searchErrors.js";
 import { compressImage, COVER_MAX_WIDTH } from "../shared/image.js";
@@ -89,6 +89,9 @@ export function useDiscogs() {
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
+  // A lookup still running when the screen closes is cancelled with it.
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const runSearch = useCallback(async (direct, path, params) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -103,7 +106,9 @@ export function useDiscogs() {
       setResults(hits);
       return hits;
     } catch (e) {
-      if (e.name === "AbortError") return [];
+      // Not [] either: a newer lookup took over, and the caller must stop rather
+      // than read this as "Discogs found nothing".
+      if (e.name === "AbortError") return false;
       setError(withTokenHint(e));
       setResults([]);
       // Not [], so a caller can tell "Discogs said no" from "Discogs found nothing".
