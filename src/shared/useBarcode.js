@@ -293,6 +293,12 @@ export function useBarcode({ onDetected } = {}) {
             return;
           }
         }
+        // A newer start may have begun while the lenses were listed; its stopStream()
+        // ran before this stream was stored, so stop it here or the camera stays on.
+        if (run !== runRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
 
         streamRef.current = stream;
         const track = stream.getVideoTracks()[0];
