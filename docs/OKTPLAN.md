@@ -74,6 +74,8 @@ Bestilling og dine 20 valg: `docs/analysis/R2-valg.md`.
 | R | Bygge «Planlegg kvelden» | `local_9dff0e6b-027e-4c1a-be4e-c3b17dd00d28` | — | **ferdig** og publisert (`03e736d`, Worker deployet, 116 tester) |
 | S | Sikkerhet og feil i runde 2 | `local_7e17d0ed-68d9-4ce4-9ee6-bf9fde6c741e` | R | **ferdig** og publisert (`1e3e021`, Worker deployet, 127 tester); tre valg til deg (V-01 til V-03) |
 | T | Vinyl: rullgardin for filter (artist, sjanger, tiår; Platetilstand sist) | `local_0ac9807e-0944-4677-a83d-8c04a37340c5` | — | **ferdig** og publisert (`f371317`, 152 tester) |
+| U | Egen adresse for appen (Q1-02): utredning og forberedelser, ingen overgang | `local_21e5347d-69b6-4204-ae09-82376c200526` | — | **jobber** |
+| V | Vin: filter-rullgardin som på Vinyl | `local_ede9c5ff-907a-4d9e-b9ee-7659b1ec0038` | T | **jobber** |
 
 ## Styring
 
@@ -179,3 +181,4 @@ Gjelder B, D, F, G, I og J. Sitatet tas med ordrett i hver brief.
 - 2026-12-21 — «Hent spor og spilletid» ferdig og kontrollert (R, `6887864`): 136 tester, Pages grønn, Worker uendret. Ikke prøvd mot ekte Discogs. Ingen økter igjen; resten er dine punkter.
 - 2026-12-21 — Ny oppgave T fra deg: rullgardin med alle filtermåter på Vinyl-siden (artist, sjanger, tiår), Platetilstand sist, Samling/Ønskeliste-knappene beholdes. Egen økt (Sonnet 5.5, high) startet.
 - 2026-12-21 — T ferdig og kontrollert (`f371317`): rullgardin «Filtrer på» (Artist, Sjanger, Stil, Plateselskap, Format, Tiår, Platetilstand sist) med flervalg og antall. Ikke prøvd på telefon.
+- 2026-12-21 — Du sa ja til U (egen adresse) og V (Vin-filter). U forbereder bare; selve overgangen og alt som krever konto, domene eller DNS gjør du etter veiledning.
