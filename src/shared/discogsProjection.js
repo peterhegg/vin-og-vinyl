@@ -191,12 +191,13 @@ export function projectSearchHit(h) {
     masterId: Number(h?.master_id) || null,
     // Discogs returns search titles as "Artist - Title". The client splits it only for
     // display and reads the clean fields from the release lookup that follows.
-    title: typeof h?.title === "string" ? h.title.trim() : "",
+    // Bounded like the release fields: a hit is untrusted text of any length or type.
+    title: boundedText(h?.title, 300),
     year: asYear(h?.year),
-    country: typeof h?.country === "string" ? h.country : "",
-    label: Array.isArray(h?.label) ? cleanName(h.label[0]) : "",
-    catalogNumber: typeof h?.catno === "string" && h.catno !== "none" ? h.catno : "",
-    formats: dedupe(h?.format || []).slice(0, 8),
+    country: boundedText(h?.country, 100),
+    label: Array.isArray(h?.label) ? cleanName(boundedText(h.label[0], 200)) : "",
+    catalogNumber: h?.catno !== "none" ? boundedText(h?.catno, 100) : "",
+    formats: dedupe(Array.isArray(h?.format) ? h.format.map((f) => boundedText(f, 60)) : []).slice(0, 8),
     hasImage: Boolean(h?.cover_image),
   };
 }

@@ -2,6 +2,8 @@
 // from the data embedded in the public product page on vinmonopolet.no. Used by the
 // Worker. Anything missing or unreadable is simply left out.
 
+import { readTextCapped } from "../shared/bodyLimit.js";
+
 const ORIGIN = "https://www.vinmonopolet.no";
 const MAX_PAGE_CHARS = 2_000_000;
 
@@ -71,7 +73,8 @@ export async function fetchProductFacts(path, { userAgent, timeoutMs }) {
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return res.ok ? parseProductPage(await res.text()) : {};
+    // Read no further than the parser looks: the page's size is not ours to trust.
+    return res.ok ? parseProductPage(await readTextCapped(res, MAX_PAGE_CHARS * 2)) : {};
   } catch {
     return {};
   }

@@ -32,3 +32,28 @@ export async function readTextLimited(request, maxBytes) {
   }
   return new TextDecoder().decode(all);
 }
+
+/**
+ * The first `maxBytes` of a body as text; the rest is never read. For an upstream
+ * page where only the start matters: it is cut, not refused.
+ */
+export async function readTextCapped(message, maxBytes) {
+  if (!message.body) return "";
+  const reader = message.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let seen = 0;
+  try {
+    while (seen < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      const part = value.subarray(0, maxBytes - seen);
+      seen += part.byteLength;
+      text += decoder.decode(part, { stream: true });
+    }
+    await reader.cancel().catch(() => {});
+    return text + decoder.decode();
+  } catch {
+    return text;
+  }
+}
