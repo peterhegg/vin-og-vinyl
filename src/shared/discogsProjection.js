@@ -87,6 +87,11 @@ export function projectRelease(r) {
   };
 }
 
+/** A Discogs master: only the year the record first came out is kept. */
+export function projectMaster(m) {
+  return { id: Number(m?.id) || null, year: asYear(m?.year) };
+}
+
 const MAX_TRACKS = 200;
 const MAX_CREDITS = 150;
 const MAX_COMPANIES = 40;

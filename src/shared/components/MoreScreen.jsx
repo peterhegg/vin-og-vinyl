@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import ExportImport from "./ExportImport.jsx";
 import StorageStatus from "./StorageStatus.jsx";
+import FillTracks from "./FillTracks.jsx";
 import DiscogsTokenSettings from "./DiscogsTokenSettings.jsx";
 import Icon from "./Icon.jsx";
 
@@ -40,6 +41,7 @@ export default function MoreScreen({ wineDB, recordDB, onStats }) {
         onImported={reload}
         status={<StorageStatus />}
       />
+      <FillTracks recordDB={recordDB} />
       <DiscogsTokenSettings />
     </div>
   );

@@ -8,7 +8,7 @@
 // device's localStorage. It goes to api.discogs.com only, never to the Worker, and
 // is not part of the backup file.
 
-import { projectRelease, projectSearchHit, projectVersions, coverImageUrl } from "../shared/discogsProjection.js";
+import { projectRelease, projectSearchHit, projectVersions, projectMaster, coverImageUrl } from "../shared/discogsProjection.js";
 
 const API = "https://api.discogs.com";
 const TOKEN_KEY = "vin-og-vinyl.discogsToken";
@@ -107,12 +107,17 @@ export const directBarcode = (ean, signal) =>
 // cover step a second API call against the per-minute budget.
 const coverUrls = new Map();
 
-export async function directRelease(id) {
-  const raw = await discogsGet(`/releases/${encodeURIComponent(id)}`);
+export async function directRelease(id, signal) {
+  const raw = await discogsGet(`/releases/${encodeURIComponent(id)}`, signal);
   const projected = projectRelease(raw);
   if (!projected.id) throw directError(404, "not_found");
   coverUrls.set(String(projected.id), coverImageUrl(raw));
   return projected;
+}
+
+/** The master of a record: the year its music first came out. */
+export async function directMaster(id, signal) {
+  return projectMaster(await discogsGet(`/masters/${encodeURIComponent(id)}`, signal));
 }
 
 /** The release's cover URL on Discogs' CDN, or null when it has none. */

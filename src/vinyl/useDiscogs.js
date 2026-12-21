@@ -11,6 +11,7 @@ import {
   directRelease,
   directCoverUrl,
 } from "./discogsDirect.js";
+import { releaseDetails } from "./fillTracks.js";
 
 /**
  * Discogs lookups. With the owner's own token saved in Settings, the phone talks to
@@ -32,18 +33,7 @@ export function splitCombinedTitle(combined) {
   return { artist: s.slice(0, i).trim(), title: s.slice(i + 3).trim() };
 }
 
-/** The fields only a full release carries; also used to fill in an older record. */
-export function releaseDetails(release) {
-  return {
-    releasedDate: release.releasedDate ?? "",
-    tracks: release.tracks ?? [],
-    credits: release.credits ?? [],
-    companies: release.companies ?? [],
-    runouts: release.runouts ?? [],
-    releaseNotes: release.notes ?? "",
-    discogsMasterId: release.masterId || null,
-  };
-}
+export { releaseDetails };
 
 /** Map a proxy release (or search hit) onto the fields recordSchema understands. */
 export function mapReleaseToRecord(release) {
