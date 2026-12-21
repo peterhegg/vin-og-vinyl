@@ -55,7 +55,7 @@ jobs:
           # Empty until the repository variable MOVED_TO_URL is set: then this old
           # address shows "Appen har flyttet" with a backup button (task U).
           VITE_MOVED_TO: ${{ vars.MOVED_TO_URL }}
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ./dist
       - id: deployment
