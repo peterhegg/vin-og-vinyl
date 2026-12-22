@@ -28,7 +28,8 @@ EVENING_MODEL = "claude-sonnet-5-6"
 
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put VINMONOPOLET_KEY
-#   wrangler secret put CLIENT_TOKEN
+#   npm run koble-telefon               (DEVICE_KEY_<NAME>, one per phone)
+#   wrangler secret put CLIENT_TOKEN    (LEGACY_TOKEN: only good while there is no DEVICE_KEY_*)
 #   wrangler secret put DISCOGS_TOKEN   (optional — the app uses the phone's own token)
 #   wrangler secret put ANTHROPIC_API_KEY   (optional — photo lookup, costs money)
 
@@ -42,8 +43,7 @@ tag = "v1"
 new_sqlite_classes = ["VisionBudget"]
 
 # Per-IP rate limiting (Cloudflare Rate Limiting binding, free; counters per location,
-# approximate). The client token ships in the public bundle, so these budgets are what
-# caps the use of the upstream keys. period must be 10 or 60 seconds. namespace_id is
+# approximate). They cap what one caller can use of the upstream keys. period must be 10 or 60 seconds. namespace_id is
 # any number unique within the Cloudflare account — two Workers with the same id share
 # counters.
 #

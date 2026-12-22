@@ -35,6 +35,7 @@ jobs:
       # Build tools are left out: they never reach the bundle.
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      # LEGACY_TOKEN: VITE_APP_TOKEN goes away with the old shared token (ADR-11).
       - name: Validate required secrets
         run: |
           if [ -z "$VITE_PROXY_URL" ]; then
@@ -83,6 +84,7 @@ jobs:
       # The same gates as the GitHub Pages job: this build ships to phones too.
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      # LEGACY_TOKEN: VITE_APP_TOKEN goes away with the old shared token (ADR-11).
       - name: Validate required secrets
         run: |
           if [ -z "$VITE_PROXY_URL" ] || [ -z "$VITE_APP_TOKEN" ]; then

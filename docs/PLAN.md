@@ -433,6 +433,10 @@ To fallgruver dokumentert som følge av det: Worker-secrets følger *Workeren*, 
 flyttingen. Og `VITE_PROXY_URL` bakes inn i bundelen ved bygging, så en endret secret
 krever en ny workflow-kjøring for å få effekt.
 
+**Personlig nøkkel per telefon (2026-12-22, ADR-11).** Worker og app støtter `DEVICE_KEY_<NAVN>`.
+Overgangskoden er merket `LEGACY_TOKEN`; lista over hva som skal slettes står i ADR-11.
+`npm test` dekker nå også `scripts/`.
+
 ## Fast praksis (etablert Fase 0–6, gjelder resten)
 
 - **Verifisering uten testrammeverk:** skriv en harness i prosjektroten

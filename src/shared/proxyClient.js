@@ -3,12 +3,29 @@
 // Discogs token on the phone; that one only ever goes to api.discogs.com — see
 // vinyl/discogsDirect.js.)
 
-import { PROXY_URL, APP_TOKEN } from "../constants.js";
+import { PROXY_URL } from "../constants.js";
+import { getDeviceKey } from "./deviceKey.js";
+import { legacyAppToken } from "./legacyToken.js"; // LEGACY_TOKEN
 
 /** Images larger than this are refused; the proxy enforces the same ceiling. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export const proxyConfigured = () => Boolean(PROXY_URL && APP_TOKEN);
+/** Whether this build has a Worker. A phone without a key still gets a clear error from it. */
+export const proxyConfigured = () => Boolean(PROXY_URL);
+
+/** What the Worker answers without a good device key, and what we answer without any. */
+const KEY_REQUIRED = "device_key_required";
+
+const credential = () =>
+  getDeviceKey() ??
+  legacyAppToken() ?? // LEGACY_TOKEN
+  null;
+
+// A refused key is not sent again for a while: every try would be refused too, and
+// they count against the Worker's limit for rejected calls.
+const REFUSED_MS = 60_000;
+let refused = { token: null, until: 0 };
+const recentlyRefused = (token) => token === refused.token && Date.now() < refused.until;
 
 function proxyError(code, reason) {
   const err = new Error(reason ? `proxy_${code}_${reason}` : `proxy_${code}`);
@@ -29,9 +46,11 @@ function buildUrl(path, params) {
 
 async function request(path, params, signal, accept, body) {
   if (!proxyConfigured()) throw proxyError("not_configured");
+  const token = credential();
+  if (!token || recentlyRefused(token)) throw proxyError(401, KEY_REQUIRED);
   let res;
   try {
-    const headers = { Authorization: `Bearer ${APP_TOKEN}`, Accept: accept };
+    const headers = { Authorization: `Bearer ${token}`, Accept: accept };
     if (body) headers["Content-Type"] = "application/json";
     res = await fetch(buildUrl(path, params), {
       method: body ? "POST" : "GET",
@@ -51,9 +70,39 @@ async function request(path, params, signal, accept, body) {
     } catch {
       /* non-JSON body — the status alone has to do */
     }
+    if (res.status === 401 && reason === KEY_REQUIRED) refused = { token, until: Date.now() + REFUSED_MS };
     throw proxyError(res.status, typeof reason === "string" ? reason : null);
   }
   return res;
+}
+
+/**
+ * Asks the Worker about one key, stored or not. Resolves to "valid", "rejected",
+ * "unsupported" (a Worker from before device keys), "rate_limited", "network",
+ * "not_configured" or "other". Throws only when aborted.
+ */
+export async function checkDeviceKey(key, signal) {
+  if (!proxyConfigured()) return "not_configured";
+  let res;
+  let body = null;
+  try {
+    res = await fetch(buildUrl("device-key"), {
+      headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+      cache: "no-store",
+      signal,
+    });
+    body = await res.json().catch(() => null);
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    return "network";
+  }
+  if (res.status === 429) return "rate_limited";
+  if (res.ok && body?.valid === true) {
+    if (refused.token === key) refused = { token: null, until: 0 };
+    return "valid";
+  }
+  if (res.status === 401 || res.status === 404) return body?.deviceKeys === true ? "rejected" : "unsupported";
+  return "other";
 }
 
 export async function proxyJson(path, params, signal) {

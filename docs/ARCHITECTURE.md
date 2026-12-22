@@ -442,6 +442,47 @@ Bygget etter ADR-H2 og trinn 1 av ADR-H3 i `docs/analysis/H-foto-synk.md`.
 - Fila (fortsatt versjon 2) har `photos` på hver oppføring. Mangler `photoIds` i fila, beholdes telefonens bilder.
 - Grense: 10 bilder per oppføring, 800 px bredde. Importgrensen er hevet til 256 MB.
 
+## ADR-11: Én personlig nøkkel per telefon
+
+**Hvorfor.** Nøkkelen mot Workeren lå i den offentlige koden, så hvem som helst kunne bruke
+Workeren innenfor grensene (V-01 i `S-kontroll.md`). Nå har hver enhet sin egen nøkkel, og den
+ligger bare på enheten og i Workeren.
+
+- **Worker** (`shared/deviceAuth.js`). Secrets `DEVICE_KEY_<NAVN>`, én per enhet. Finnes minst én,
+  godtas bare disse, også når den er feil laget: da er døra stengt, ikke åpen for det gamle tokenet.
+  Finnes ingen, godtas `CLIENT_TOKEN` som før. Sammenligningen er SHA-256 mot alle nøklene med
+  `timingSafeEqual`, uten å stoppe tidlig. Feil svar er `401 device_key_required`, og teller i `RL_AUTH`.
+- **`GET /device-key`** svarer `{ deviceKeys: true, valid }`. Uten gyldig nøkkel er svaret 401 med de
+  samme feltene, så skriptet kan se at Workeren støtter nøkler uten å ha en.
+- **Klient.** `shared/deviceKey.js` lagrer nøkkelen i `localStorage`. Bare `proxyClient.js`,
+  `usePairing.js` og `DeviceKeySettings.jsx` leser den (en test passer på). Den er aldri i
+  sikkerhetskopien, i en logg, på skjermen eller i en URL til Workeren.
+- **Tre veier inn, samme kontroll** (`usePairing.js`): skann QR-koden i appen, åpne lenken
+  `<app>#koble=<nøkkel>`, eller lim inn. Appen spør før en nøkkel byttes ut, sjekker den nye mot
+  Workeren, og lagrer den bare når den er godtatt. Skanning er hovedveien, fordi en lenke kan åpne
+  seg i en nettleser som ikke deler lagring med den installerte appen.
+- **Lenken** leses i `shared/pairingLink.js`, som er første import i `main.jsx`. Nøkkelen er ute av
+  adressen før noe annet leser den.
+- **Avvist nøkkel** gir én melding med knapp til Mer → Tilkobling (`KeyRequiredNotice.jsx`). Den
+  samme nøkkelen sendes ikke på nytt før det har gått ett minutt.
+- **`npm run koble-telefon`** (`scripts/koble-telefon.mjs`) lager nøkkelen, gir den til wrangler på
+  stdin og viser den bare som QR-kode, på terminalens alternative skjerm (ingen rullehistorikk).
+- **Flytting av adresse.** `localStorage` følger adressen, så telefonen må kobles til på nytt på den
+  nye. Flyttemeldingen sier det. Nøkkelen legges med vilje ikke i en fil eller i lenken dit.
+
+### Fjerne det gamle tokenet (egen runde, når alle enheter er koblet til)
+
+Søk etter `LEGACY_TOKEN`. Dette skal bort:
+
+1. `src/shared/legacyToken.js` (hele fila).
+2. `deviceAuth.js`: importen og de to linjene merket `LEGACY_TOKEN`.
+3. `proxyClient.js`: importen og linja i `credential()`.
+4. `deviceKey.test.js` og `deviceAuth.test.js`: testene av det gamle tokenet. De andre Worker-testene
+   bruker `CLIENT_TOKEN` som innlogging og må få en `DEVICE_KEY_TEST` i stedet.
+5. `deploy.yml`: `VITE_APP_TOKEN` i begge jobbene (sjekk og bygg).
+6. Omtalen i `cloudflare-worker.js`, `wrangler.toml`, `README.md`, `DEPLOY.md` og eksempelfila for miljøvariabler.
+7. Brukeren sletter secretene: `CLIENT_TOKEN` i Workeren og `VITE_APP_TOKEN` på GitHub.
+
 ## Avvik fra `PLAN.md`
 
 Disse fire punktene overstyrer det som sto i planen. `PLAN.md` er oppdatert tilsvarende.

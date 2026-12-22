@@ -43,7 +43,10 @@ export default function MovedNotice({ wines, records }) {
           <li>Åpne den nye adressen og legg appen på hjemskjermen.</li>
           {hasData && <li>Der: Mer → Hent fra fil → velg fila du lastet ned.</li>}
         </ol>
-        <p>Discogs-tokenet må legges inn på nytt der. Denne adressen virker som før til du er ferdig.</p>
+        <p>
+          På den nye adressen må du også koble til telefonen på nytt (Mer → Tilkobling) og legge inn
+          Discogs-tokenet igjen. De er aldri med i sikkerhetskopien. Denne adressen virker som før til du er ferdig.
+        </p>
         <div aria-live="polite">
           {state === "saved" && (
             <p className="success-text">Sikkerhetskopien er lastet ned. Åpne den nye adressen.</p>

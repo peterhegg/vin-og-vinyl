@@ -6,7 +6,9 @@ import { recordsByBarcode, recordForHit, recordsOfAlbum } from "../../shared/loc
 import AddScreen from "../../shared/components/AddScreen.jsx";
 import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
-import { searchErrorText } from "../../shared/searchErrors.js";
+import KeyRequiredNotice from "../../shared/components/KeyRequiredNotice.jsx";
+import SearchError from "../../shared/components/SearchError.jsx";
+import { isKeyRequired } from "../../shared/searchErrors.js";
 import SegmentedToggle from "../../shared/components/SegmentedToggle.jsx";
 import { onBackPress } from "../../shared/useNav.js";
 import { filterVersions } from "../versionFilter.js";
@@ -68,6 +70,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
   // What was read off the photos, and the state of that lookup.
   const [seen, setSeen] = useState(add?.seen ?? null);
   const [photo, setPhoto] = useState({ available: false, busy: false, error: null });
+  // The Worker does not know this phone. Said once, whichever call found out.
+  const [refused, setRefused] = useState(false);
   // Bumped by every lookup the user starts by hand, so a photo answer that arrives
   // afterwards does not run its own Discogs search over theirs.
   const userLookup = useRef(0);
@@ -86,7 +90,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     if (!online || !proxyConfigured()) return;
     proxyJson("features")
       .then((f) => setPhoto((p) => ({ ...p, available: f?.vision === true })))
-      .catch(() => {});
+      .catch((e) => setRefused(isKeyRequired(e)));
   }, [online]);
 
   // The photos are done with once read: a fresh picker, and the answer on screen.
@@ -210,7 +214,8 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
     try {
       ({ record } = await proxyPost("vision/record", { images: urls.map(photoData) }));
     } catch (e) {
-      setPhoto((p) => ({ ...p, busy: false, error: photoErrorText(e) }));
+      setRefused(isKeyRequired(e));
+      setPhoto((p) => ({ ...p, busy: false, error: isKeyRequired(e) ? null : photoErrorText(e) }));
       return;
     }
     // The screen was left meanwhile: its history entry is no longer this one.
@@ -434,6 +439,12 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
         )}
       </div>
 
+      {(refused || isKeyRequired(error)) && (
+        <div className="pad pad-top">
+          <KeyRequiredNotice />
+        </div>
+      )}
+
       {photo.busy && (
         <p className="hint pad" role="status">
           Leser bildet…
@@ -473,7 +484,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
                 : "Ingen av platene dine har denne koden."}
           </p>
         )}
-        {error && <p className="error-text">{searchErrorText(error, "Discogs", { tip: false })}</p>}
+        {!isKeyRequired(error) && <SearchError error={error} service="Discogs" tip={false} />}
         {loading && <p className="hint">Søker…</p>}
         {lookup?.kind === "text" && !loading && !error && !results.length && (
           <p className="hint">
@@ -599,7 +610,7 @@ export default function RecordAdd({ records, add, online, onSelect, onManual, on
           hit={preview.hit}
           release={preview.release}
           loading={preview.loading}
-          error={error ? searchErrorText(error, "Discogs") : null}
+          error={error}
           picking={picking}
           onPick={pick}
           onVersions={!versions && (preview.release?.masterId || preview.hit.masterId) ? showVersions : null}

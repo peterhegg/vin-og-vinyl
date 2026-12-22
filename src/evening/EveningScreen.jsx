@@ -7,6 +7,8 @@ import { plural } from "../shared/format.js";
 import { onBackPress } from "../shared/useNav.js";
 import { useFocusOnMount } from "../shared/useFocusOnMount.js";
 import { wineForHit } from "../shared/localMatch.js";
+import KeyRequiredNotice from "../shared/components/KeyRequiredNotice.jsx";
+import { isKeyRequired } from "../shared/searchErrors.js";
 import { proxyConfigured, proxyJson } from "../shared/proxyClient.js";
 import { WINE_STATUS } from "../wine/wineSchema.js";
 import { wineTitle } from "../wine/wineText.js";
@@ -62,6 +64,7 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
   const [features, setFeatures] = useState(null);
   const [sheet, setSheet] = useState(null); // "menu" | "ai" | "add-wine" | "add-record"
   const [snack, setSnack] = useState(null);
+  const [refused, setRefused] = useState(false); // the Worker does not know this phone
   const adding = useRef(new Set()); // Vinmonopolet wines being saved: a second tap must not save a second copy
   const aiKnown = features ? features.eveningAi === true : readAiKnown();
 
@@ -71,8 +74,9 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
       .then((f) => {
         setFeatures(f);
         rememberAi(f?.eveningAi === true);
+        setRefused(false);
       })
-      .catch(() => {});
+      .catch((e) => setRefused(isKeyRequired(e)));
   }, []);
   useEffect(() => {
     loadFeatures();
@@ -154,6 +158,11 @@ export default function EveningScreen({ wineDB, recordDB, online, onOpenWine, on
             Start
           </button>
         </div>
+        {refused && online && (
+          <div className="pad pad-top">
+            <KeyRequiredNotice />
+          </div>
+        )}
       </div>
     );
   }

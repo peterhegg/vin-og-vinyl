@@ -10,26 +10,27 @@
 // generated codes, together they read 57), so live frames take turns between
 // them and a still photo is tried with both. Every result is checked against
 // the GS1 check digit before it is returned.
+//
+// The same decoders read the pairing code (a QR code, see kinds.js).
 
-import { validateProductCode } from "./ean.js";
+import { SCAN_KIND } from "./kinds.js";
 
 const READY_TIMEOUT_MS = 10000;
-const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"];
 
 function nativeFormatName(f) {
   return { ean_13: "EAN-13", ean_8: "EAN-8", upc_a: "UPC-A", upc_e: "UPC-E" }[f] ?? f;
 }
 
-/** First valid product code among raw decoder results, or null. */
-function firstValid(results) {
+/** First valid code of this kind among raw decoder results, or null. */
+function firstValid(results, kind) {
   for (const r of results) {
-    const v = validateProductCode(r.text, r.format);
+    const v = kind.read(r.text, r.format);
     if (v) return v;
   }
   return null;
 }
 
-function startWorkerDecoder() {
+function startWorkerDecoder(kind) {
   const worker = new Worker(new URL("./decoder.worker.js", import.meta.url), { type: "module" });
   let nextId = 1;
   const pending = new Map();
@@ -61,7 +62,7 @@ function startWorkerDecoder() {
       reject(failed);
     });
   });
-  worker.postMessage({ type: "init" });
+  worker.postMessage({ type: "init", options: kind.zxing });
 
   return {
     name: "ZXing (zxing-wasm)",
@@ -91,12 +92,12 @@ function startWorkerDecoder() {
   };
 }
 
-async function startNativeDecoder() {
+async function startNativeDecoder(kind) {
   if (typeof window === "undefined" || !("BarcodeDetector" in window)) return null;
-  let formats = NATIVE_FORMATS;
+  let formats = kind.native;
   try {
     const supported = await window.BarcodeDetector.getSupportedFormats();
-    formats = NATIVE_FORMATS.filter((f) => supported.includes(f));
+    formats = kind.native.filter((f) => supported.includes(f));
   } catch {
     /* keep the full list */
   }
@@ -133,11 +134,11 @@ const copyImageData = (img) => new ImageData(new Uint8ClampedArray(img.data), im
  *   { name, engineCount, fallbackReason, decode(), decodeAll(), dispose() }
  * or to null when none can (taking a photo still fails then, typing works).
  */
-export async function createDecoder() {
+export async function createDecoder(kind = SCAN_KIND.PRODUCT) {
   const engines = [];
   let fallbackReason = null;
   try {
-    const zx = startWorkerDecoder();
+    const zx = startWorkerDecoder(kind);
     try {
       await zx.ready;
       engines.push(zx);
@@ -148,7 +149,7 @@ export async function createDecoder() {
   } catch (e) {
     fallbackReason = e.message;
   }
-  const native = await startNativeDecoder().catch(() => null);
+  const native = await startNativeDecoder(kind).catch(() => null);
   if (native) engines.push(native);
   if (!engines.length) return null;
 
@@ -165,7 +166,7 @@ export async function createDecoder() {
       const live = engines.filter((e) => !e.dead);
       if (!live.length) throw new Error("no_decoder");
       const impl = live[engine % live.length];
-      return tag(firstValid(await impl.decodeRaw(imageData, { thorough })), impl);
+      return tag(firstValid(await impl.decodeRaw(imageData, { thorough }), kind), impl);
     },
     /** Try every engine in turn on one picture (a photo); first valid code wins. */
     async decodeAll(imageData) {
@@ -177,7 +178,7 @@ export async function createDecoder() {
         const last = i === live.length - 1;
         try {
           const raw = await impl.decodeRaw(last ? imageData : copyImageData(imageData), { thorough: true });
-          const hit = firstValid(raw);
+          const hit = firstValid(raw, kind);
           if (hit) return tag(hit, impl);
         } catch (e) {
           lastError = e;

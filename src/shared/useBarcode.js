@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createDecoder } from "./barcode/decoder.js";
+import { SCAN_KIND } from "./barcode/kinds.js";
 
 // Live barcode scanning from the rear camera.
 //
@@ -61,6 +62,9 @@ export function rankRearCameras(devices) {
   return list.slice().sort((a, b) => penalty(a) - penalty(b) || num(a) - num(b));
 }
 
+/** A device key is never shown, not in the diagnostics either. */
+const shown = (hit) => (hit.secret ? "koblingskode" : hit.code);
+
 function errorKind(e) {
   const name = e?.name || "";
   if (name === "NotAllowedError" || name === "SecurityError") return "permission";
@@ -73,9 +77,10 @@ function errorKind(e) {
 
 /**
  * `onDetected({ code, format })` is called once per successful read; scanning
- * stops first. Attach `videoRef` to a <video>.
+ * stops first. Attach `videoRef` to a <video>. `kind` is what to look for, fixed
+ * for as long as the scanner is open.
  */
-export function useBarcode({ onDetected } = {}) {
+export function useBarcode({ onDetected, kind = SCAN_KIND.PRODUCT } = {}) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
@@ -142,7 +147,7 @@ export function useBarcode({ onDetected } = {}) {
   // leave a second worker running that nothing ever stops.
   const ensureDecoder = useCallback(() => {
     if (!decoderPromiseRef.current) {
-      const p = createDecoder().then((dec) => {
+      const p = createDecoder(kind).then((dec) => {
         if (!mountedRef.current || decoderPromiseRef.current !== p) {
           dec?.dispose(); // unmounted while starting
           return null;
@@ -157,7 +162,7 @@ export function useBarcode({ onDetected } = {}) {
       decoderPromiseRef.current = p;
     }
     return decoderPromiseRef.current;
-  }, []);
+  }, [kind]);
 
   /** Grab the current frame, alternating whole picture and guide box. */
   const grabFrame = useCallback((video, whole) => {
@@ -218,7 +223,7 @@ export function useBarcode({ onDetected } = {}) {
             diag.current.lastDecodeMs = Math.round(performance.now() - t0);
             if (run !== runRef.current) return;
             if (hit) {
-              diag.current.lastRead = `${hit.code} (${hit.format}, ${hit.engine}, ${whole ? "hele bildet" : "rammen"})`;
+              diag.current.lastRead = `${shown(hit)} (${hit.format}, ${hit.engine}, ${whole ? "hele bildet" : "rammen"})`;
               runRef.current++;
               stopStream();
               setStatus("idle");
@@ -431,7 +436,7 @@ export function useBarcode({ onDetected } = {}) {
         ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         diag.current.attempts++;
         const hit = await dec.decodeAll(ctx.getImageData(0, 0, canvas.width, canvas.height));
-        if (hit) diag.current.lastRead = `${hit.code} (${hit.format}, ${hit.engine}, bilde)`;
+        if (hit) diag.current.lastRead = `${shown(hit)} (${hit.format}, ${hit.engine}, bilde)`;
         return hit;
       } finally {
         bitmap.close?.();

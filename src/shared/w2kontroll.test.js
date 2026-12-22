@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import "./workerTestSetup.js";
 import worker from "../../cloudflare-worker.js";
 import { searchPlan } from "../wine/vinmonopoletSearch.js";
 import { verifySuggestions } from "../evening/aiRequest.js";

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBarcode } from "../useBarcode.js";
+import { SCAN_KIND } from "../barcode/kinds.js";
 import { productCodeProblem, validateProductCode } from "../barcode/ean.js";
 import { onBackPress } from "../useNav.js";
 import Icon from "./Icon.jsx";
@@ -9,22 +10,42 @@ const HELP_AFTER_MS = 8000;
 // A photo is searched for a barcode this long before it is handed on without one.
 const PHOTO_DECODE_MS = 4000;
 
-const ERROR_TEXT = {
-  permission:
-    "Appen har ikke lov til å bruke kameraet. Gi tillatelse for siden i nettleseren, eller ta bilde eller skriv tallene.",
-  no_camera: "Fant ikke noe kamera. Ta bilde eller skriv tallene.",
-  busy: "Kameraet er opptatt av en annen app. Lukk den og trykk «Start på nytt».",
-  stopped: "Kameraet stoppet. Trykk «Start på nytt».",
-  unsupported: "Nettleseren gir ikke tilgang til kameraet her. Ta bilde eller skriv tallene.",
-  other: "Kameraet startet ikke.",
+// What the scanner says about each kind of code. `otherWay` ends a sentence that
+// tells what to do when the camera cannot be used.
+const PRODUCT_TEXT = {
+  aim: "Hold strekkoden innenfor rammen",
+  help: "Får du den ikke lest? Hold telefonen 15–20 cm unna og prøv 2× zoom, slå på lommelykten ved dårlig lys, eller ta bilde eller skriv tallene.",
+  reader: "Strekkodeleseren",
+  otherWay: "ta bilde eller skriv tallene",
+  noDecoder: "Skriv tallene",
+  notInPhoto:
+    "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn. Du kan også skrive tallene.",
+};
+const PAIRING_TEXT = {
+  aim: "Hold koblingskoden innenfor rammen",
+  help: "Får du den ikke lest? Hold telefonen 20–30 cm fra skjermen, med hele koden i rammen. Skru opp lyset på skjermen.",
+  reader: "Kodeleseren",
+  otherWay: "ta bilde, eller lukk og lim inn koden",
+  noDecoder: "Lukk og lim inn koden",
+  notInPhoto: "Fant ingen koblingskode i bildet. Ta et nytt bilde rett forfra, med hele koden synlig.",
 };
 
-function errorText(error) {
+const errorTexts = (text) => ({
+  permission: `Appen har ikke lov til å bruke kameraet. Gi tillatelse for siden i nettleseren, eller ${text.otherWay}.`,
+  no_camera: `Fant ikke noe kamera. Du kan også ${text.otherWay}.`,
+  busy: "Kameraet er opptatt av en annen app. Lukk den og trykk «Start på nytt».",
+  stopped: "Kameraet stoppet. Trykk «Start på nytt».",
+  unsupported: `Nettleseren gir ikke tilgang til kameraet her. Du kan også ${text.otherWay}.`,
+  other: "Kameraet startet ikke.",
+});
+
+function errorText(error, text) {
   if (!error) return null;
   if (error.code === "no_decoder") {
-    return "Strekkodeleseren startet ikke. Skriv tallene, eller åpne Diagnostikk.";
+    return `${text.reader} startet ikke. ${text.noDecoder}, eller åpne Diagnostikk.`;
   }
-  return ERROR_TEXT[error.kind] ?? ERROR_TEXT.other;
+  const texts = errorTexts(text);
+  return texts[error.kind] ?? texts.other;
 }
 
 const zoomSteps = (cap) =>
@@ -40,6 +61,9 @@ const zoomSteps = (cap) =>
  * leaving the screen underneath. `modes` is an optional row shown above the
  * diagnostics link, used by the add screen for its mode switch.
  *
+ * `pairing` looks for the pairing code instead of a product code; that one cannot
+ * be typed.
+ *
  * With `cover: { label, hint, onPhoto(file, hit) }`, the photo button reads the
  * whole record instead: the file is handed on, with the barcode in it if one was
  * found here, to whoever can read the rest.
@@ -52,7 +76,9 @@ export default function BarcodeScanner({
   title = "Skann strekkode",
   modes = null,
   cover = null,
+  pairing = false,
 }) {
+  const text = pairing ? PAIRING_TEXT : PRODUCT_TEXT;
   const [mode, setMode] = useState("camera"); // camera | manual
   const [message, setMessage] = useState(null); // photo result / hints
   const [busyPhoto, setBusyPhoto] = useState(false);
@@ -76,7 +102,10 @@ export default function BarcodeScanner({
     [onDetected, onClose]
   );
 
-  const scanner = useBarcode({ onDetected: (hit) => finish(hit, "camera") });
+  const scanner = useBarcode({
+    onDetected: (hit) => finish(hit, "camera"),
+    kind: pairing ? SCAN_KIND.PAIRING : SCAN_KIND.PRODUCT,
+  });
   const { videoRef, status, error, controls, torchOn, zoom, decoderIssue, start, stop, getDiagnostics } = scanner;
 
   // Camera on in camera mode, off while typing.
@@ -176,15 +205,13 @@ export default function BarcodeScanner({
       const hit = await scanner.decodeImage(file);
       if (hit) finish(hit, "photo");
       else {
-        setMessage(
-          "Fant ingen strekkode i bildet. Ta et nytt bilde rett forfra, med hele strekkoden og tallene synlige og uten gjenskinn. Du kan også skrive tallene."
-        );
+        setMessage(text.notInPhoto);
       }
     } catch (err) {
       setMessage(
         err?.message === "no_decoder"
-          ? "Strekkodeleseren startet ikke. Skriv tallene i stedet."
-          : "Klarte ikke å åpne bildet. Prøv igjen, eller skriv tallene."
+          ? `${text.reader} startet ikke. ${text.noDecoder} i stedet.`
+          : `Klarte ikke å åpne bildet. ${text.noDecoder}, eller prøv igjen.`
       );
     } finally {
       setBusyPhoto(false);
@@ -235,7 +262,7 @@ export default function BarcodeScanner({
         <div className="scanner-stage">
           <video ref={videoRef} className="scanner-video" muted playsInline />
           {status === "scanning" && (
-            <div className="scanner-frame" aria-hidden="true">
+            <div className={`scanner-frame ${pairing ? "scanner-frame--square" : ""}`} aria-hidden="true">
               <i />
               <i />
               <i />
@@ -245,22 +272,17 @@ export default function BarcodeScanner({
 
           <div className="scanner-status" aria-live="polite">
             {status === "starting" && <p>Starter kamera…</p>}
-            {status === "scanning" && !showHelp && <p>Hold strekkoden innenfor rammen</p>}
-            {status === "scanning" && showHelp && (
-              <p>
-                Får du den ikke lest? Hold telefonen 15–20 cm unna og prøv 2× zoom, slå på lommelykten
-                ved dårlig lys, eller ta bilde eller skriv tallene.
-              </p>
-            )}
+            {status === "scanning" && !showHelp && <p>{text.aim}</p>}
+            {status === "scanning" && showHelp && <p>{text.help}</p>}
             {status === "paused" && <p>Kameraet er satt på pause.</p>}
             {status === "error" && !(error?.code === "no_decoder" && decoderIssue) && (
-              <p role="alert">{errorText(error)}</p>
+              <p role="alert">{errorText(error, text)}</p>
             )}
             {decoderIssue && (
               <>
                 <p role={decoderIssue === "none" ? "alert" : undefined}>
                   {decoderIssue === "none"
-                    ? "Strekkodeleseren ble ikke lastet. Skriv tallene, eller last inn appen på nytt."
+                    ? `${text.reader} ble ikke lastet. ${text.noDecoder}, eller last inn appen på nytt.`
                     : "Den innebygde strekkodeleseren ble ikke lastet, så telefonens egen brukes."}{" "}
                   Det skjer gjerne rett etter en oppdatering av appen.
                 </p>
@@ -347,7 +369,7 @@ export default function BarcodeScanner({
             <Icon name="camera" small />
             {cover ? cover.label : "Ta bilde"}
           </button>
-          {camera && (
+          {camera && !pairing && (
             <button type="button" className="btn btn-secondary" onClick={() => setMode("manual")}>
               Skriv tallene
             </button>

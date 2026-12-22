@@ -7,8 +7,6 @@
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 
-const FORMATS = ["EAN13", "EAN8", "UPCA", "UPCE"];
-
 prepareZXingModule({
   overrides: {
     locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasmUrl : prefix + path),
@@ -17,23 +15,23 @@ prepareZXingModule({
 
 // Live frames: fast settings, many attempts per second. Still photos: try
 // harder, since there is only one picture and the user is waiting anyway.
-const LIVE = {
-  formats: FORMATS,
+// "init" adds the formats to look for (kinds.js).
+let live = {
   tryHarder: true,
   tryRotate: true,
   tryInvert: false,
   tryDownscale: true,
   maxNumberOfSymbols: 1,
 };
-const THOROUGH = { ...LIVE, tryInvert: true, maxNumberOfSymbols: 4 };
 
 self.addEventListener("message", async (e) => {
   const msg = e.data || {};
   if (msg.type === "init") {
+    live = { ...live, ...msg.options };
     try {
       // Decoding a 1×1 image forces the module to load and compile now, so the
       // first real frame is not the one paying for it.
-      await readBarcodes(new ImageData(1, 1), LIVE);
+      await readBarcodes(new ImageData(1, 1), live);
       self.postMessage({ type: "ready" });
     } catch (err) {
       self.postMessage({ type: "init_error", error: String(err?.message || err) });
@@ -42,7 +40,7 @@ self.addEventListener("message", async (e) => {
   }
   if (msg.type === "decode") {
     try {
-      const found = await readBarcodes(msg.imageData, msg.thorough ? THOROUGH : LIVE);
+      const found = await readBarcodes(msg.imageData, msg.thorough ? { ...live, tryInvert: true, maxNumberOfSymbols: 4 } : live);
       const results = found
         .filter((r) => r.isValid && r.text)
         .map((r) => ({ text: r.text, format: r.format }));

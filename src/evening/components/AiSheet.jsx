@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import Icon from "../../shared/components/Icon.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
+import KeyRequiredNotice from "../../shared/components/KeyRequiredNotice.jsx";
+import { isKeyRequired } from "../../shared/searchErrors.js";
 import { aiErrorText } from "../aiRequest.js";
 
 /**
@@ -9,7 +11,7 @@ import { aiErrorText } from "../aiRequest.js";
  * plan was improved, false when the AI had nothing better, and throws on errors.
  */
 export default function AiSheet({ counts, left, daily, online, onClose, run }) {
-  const [state, setState] = useState({ busy: false, error: "", nothing: false });
+  const [state, setState] = useState({ busy: false, error: "", nothing: false, refused: false });
   const abort = useRef(null);
 
   const go = async () => {
@@ -22,6 +24,7 @@ export default function AiSheet({ counts, left, daily, online, onClose, run }) {
       else setState({ busy: false, error: "", nothing: true });
     } catch (e) {
       if (e?.name === "AbortError") return setState({ busy: false, error: "", nothing: false });
+      if (isKeyRequired(e)) return setState({ busy: false, error: "", nothing: false, refused: true });
       setState({ busy: false, error: aiErrorText(e), nothing: false });
     }
   };
@@ -64,6 +67,7 @@ export default function AiSheet({ counts, left, daily, online, onClose, run }) {
         </p>
         {!online && <p className="error-text" role="alert">Krever nett. Gratisplanen virker uten.</p>}
         {left === 0 && <p className="error-text" role="alert">Dagens AI-forbedringer er brukt opp. Prøv i morgen.</p>}
+        {state.refused && <KeyRequiredNotice />}
         {state.error && <p className="error-text" role="alert">{state.error}</p>}
         {state.nothing && <p className="t-meta" role="status">AI ga ingen bedre plan. Gratisplanen står.</p>}
         {state.busy && <p className="t-meta soft" role="status">Venter på svar…</p>}

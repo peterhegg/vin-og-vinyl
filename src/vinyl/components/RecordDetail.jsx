@@ -19,7 +19,7 @@ import {
   recordLabel,
 } from "../recordSchema.js";
 import { useDiscogs, releaseDetails } from "../useDiscogs.js";
-import { searchErrorText } from "../../shared/searchErrors.js";
+import SearchError from "../../shared/components/SearchError.jsx";
 import ReleaseDetails from "./ReleaseDetails.jsx";
 
 /**
@@ -134,9 +134,10 @@ export default function RecordDetail({ record, cover, onEdit, onDelete, onRate, 
             <button type="button" className="btn btn-secondary btn-block" onClick={fetchDetails} disabled={fetching}>
               {fetching ? "Henter…" : "Hent sporliste og detaljer fra Discogs"}
             </button>
-            {(discogs.error || error) && (
+            <SearchError error={discogs.error} service="Discogs" role="alert" />
+            {error && !discogs.error && (
               <p className="error-text" role="alert">
-                {discogs.error ? searchErrorText(discogs.error, "Discogs") : error}
+                {error}
               </p>
             )}
           </section>

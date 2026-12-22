@@ -1,3 +1,4 @@
+import "./shared/pairingLink.js"; // first: takes the key out of the address
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./styles/index.css";

@@ -8,7 +8,9 @@ import { formatNumber } from "../../shared/format.js";
 import AddScreen from "../../shared/components/AddScreen.jsx";
 import CarriedBarcode from "../../shared/components/CarriedBarcode.jsx";
 import LocalMatches from "../../shared/components/LocalMatches.jsx";
-import { searchErrorText } from "../../shared/searchErrors.js";
+import KeyRequiredNotice from "../../shared/components/KeyRequiredNotice.jsx";
+import SearchError from "../../shared/components/SearchError.jsx";
+import { isKeyRequired } from "../../shared/searchErrors.js";
 
 const MAX_LOCAL = 5;
 
@@ -177,7 +179,8 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
           </p>
         )}
         {scannedEan && vmp?.status === "loading" && <p className="hint">Slår opp hos Vinmonopolet…</p>}
-        {scannedEan && vmp?.status === "error" && (
+        {scannedEan && vmp?.status === "error" && isKeyRequired(vmp.error) && <KeyRequiredNotice />}
+        {scannedEan && vmp?.status === "error" && !isKeyRequired(vmp.error) && (
           <p className="error-text">
             {vmp.error.code === "network"
               ? "Fikk ikke kontakt med søketjenesten."
@@ -186,7 +189,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
         )}
         {scannedEan && off?.status === "loading" && <p className="hint">Slår opp i Open Food Facts…</p>}
         {scannedEan && off?.status === "none" && (
-          <p className="hint">Open Food Facts kjenner ikke koden heller. Strekkoden følger med inn i skjemaet.</p>
+          <p className="hint">Open Food Facts kjenner ikke koden{vmp?.status === "none" ? " heller" : ""}. Strekkoden følger med inn i skjemaet.</p>
         )}
         {scannedEan && off?.status === "error" && (
           <p className="error-text">
@@ -273,9 +276,7 @@ export default function WineAdd({ wines, add, online, onSelect, onManual, onOpen
       <LocalMatches heading="Du har fra før" items={local.map(toItem)} onOpen={onOpenExisting} />
 
       <div aria-live="polite" className="pad">
-        {lookup?.kind === "text" && error && (
-          <p className="error-text">{searchErrorText(error, "Vinmonopolet")}</p>
-        )}
+        {lookup?.kind === "text" && <SearchError error={error} service="Vinmonopolet" />}
         {loading && <p className="hint">Søker…</p>}
       </div>
 

@@ -1,6 +1,7 @@
 import Sheet from "../../shared/components/Sheet.jsx";
 import Facts from "../../shared/components/Facts.jsx";
 import ExternalLink from "../../shared/components/ExternalLink.jsx";
+import SearchError from "../../shared/components/SearchError.jsx";
 import { splitCombinedTitle } from "../useDiscogs.js";
 import { recordsOfAlbum } from "../../shared/localMatch.js";
 import { pressingFacts } from "../recordText.js";
@@ -64,7 +65,7 @@ export default function PressingSheet({ records, hit, release, loading, error, p
           ]}
         />
         {loading && <p className="hint">Henter detaljer…</p>}
-        {error && <p className="error-text">{error}</p>}
+        <SearchError error={error} service="Discogs" />
         {release && <ReleaseDetails data={release} />}
         {release?.community?.have > 0 && (
           <p className="t-meta soft">

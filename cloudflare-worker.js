@@ -8,8 +8,11 @@
  *                      Discogs straight from the phone with its own token, so this one
  *                      only serves phones without a token. Without it the Discogs API
  *                      routes answer 503 and /discogs/image keeps working.
- *   CLIENT_TOKEN       shared value; must equal the client's VITE_APP_TOKEN. It ships
- *                      in the public bundle, so it is a quota gate, not authentication.
+ *   DEVICE_KEY_<NAME>  one personal key per phone, made by `npm run koble-telefon`. When
+ *                      there is at least one, only these open the Worker.
+ *   CLIENT_TOKEN       LEGACY_TOKEN: the old shared value, equal to the client's
+ *                      VITE_APP_TOKEN and public in its bundle. Good only while there is
+ *                      no DEVICE_KEY_*.
  *   ANTHROPIC_API_KEY  optional: turns on POST /vision/record (find a record from a
  *                      photo). Every call costs the owner money.
  *
@@ -24,10 +27,14 @@
  *   EVENING_MODEL      Claude model for the plan (default claude-sonnet-5-6)
  *
  * Bindings (wrangler.toml [[ratelimits]]): RL_API, RL_IMG, RL_AUTH, RL_VISION, RL_EVENING — per-IP
- * budgets. With the VISION_BUDGET Durable Object (the caps above) they are what limits
- * what a holder of the public CLIENT_TOKEN can spend of the upstream keys.
+ * budgets. With the VISION_BUDGET Durable Object (the caps above) they limit what one
+ * caller can spend of the upstream keys.
  *
- * Client calls, all with header  Authorization: Bearer <CLIENT_TOKEN>:
+ * Client calls, all with header  Authorization: Bearer <device key>. Without a good one
+ * the answer is 401 { error: "device_key_required" }:
+ *   GET /device-key                 → { deviceKeys: true, valid } — valid says whether a
+ *                                    device key was sent. The 401 carries the same fields,
+ *                                    so anyone can see that this Worker knows device keys
  *   GET /search?q=<term>            → Vinmonopolet name search
  *   GET /barcode?ean=<ean>          → one product by EAN   → { found, product? }
  *                                    (unpublished vinmonopolet.no endpoint, see below)
@@ -60,6 +67,7 @@
 
 import { isEan, projectRelease, projectSearchHit, projectVersions, coverImageUrl, safeImageUrl } from "./src/shared/discogsProjection.js";
 
+import { identifyCaller } from "./src/shared/deviceAuth.js";
 import { fetchProductFacts } from "./src/wine/productPage.js";
 import { readTextLimited } from "./src/shared/bodyLimit.js";
 import { cacheKeyUrl } from "./src/shared/cacheKey.js";
@@ -90,7 +98,7 @@ const IMAGE_TIMEOUT_MS = 12000;
 // One Rate Limiting binding per budget; the numbers live in wrangler.toml. `api` covers
 // every route that spends an upstream key (cover lookups included), `img` the
 // token-free /discogs/image, and `auth` requests that never got past the token gate —
-// without that one, a flood of bad tokens would cost nothing.
+// without that one, a flood of bad keys would cost nothing.
 const RATE_LIMITERS = { api: "RL_API", img: "RL_IMG", auth: "RL_AUTH", vision: "RL_VISION", evening: "RL_EVENING" };
 
 // Vinmonopolet search: how many hits to ask for and pass on, and the shape a product id
@@ -494,6 +502,7 @@ function matchRoute(pathname) {
   if (prev === "vision") return last === "record" ? { name: "vision_record" } : null;
   if (prev === "evening") return last === "plan" ? { name: "evening_plan" } : null;
   if (last === "features") return { name: "features" };
+  if (last === "device-key") return { name: "device_key" };
 
   if (prev === "discogs") {
     if (last === "search") return { name: "discogs_search" };
@@ -542,17 +551,19 @@ async function handle(request, env, ctx, cors) {
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
 
-  // The shared token is extractable from the client bundle, so this is a quota gate
-  // against direct calls — not real authentication.
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!env.CLIENT_TOKEN || token !== env.CLIENT_TOKEN) {
+  const caller = await identifyCaller(request, env);
+  if (!caller) {
     // Charged against its own budget so a flood of rejected calls still costs the
     // caller its per-IP allowance rather than our request quota.
     if (await overRateLimit(env, ip, "auth")) return json({ error: "rate_limited" }, 429, cors);
-    return json({ error: "unauthorized" }, 401, cors);
+    const about = route?.name === "device_key" ? { deviceKeys: true, valid: false } : {};
+    return json({ error: "device_key_required", ...about }, 401, cors, { "Cache-Control": "no-store" });
   }
 
   if (!route) return json({ error: "not_found" }, 404, cors);
+  if (route.name === "device_key") {
+    return json({ deviceKeys: true, valid: caller === "device" }, 200, cors, { "Cache-Control": "no-store" });
+  }
   if (route.name === "features") {
     // It reads the budget object, so it is held to the per-IP budget like the other routes.
     if (await overRateLimit(env, ip, "api")) return json({ error: "rate_limited" }, 429, cors);

@@ -3,6 +3,8 @@ import Chip from "../../shared/components/Chip.jsx";
 import Icon from "../../shared/components/Icon.jsx";
 import SearchField from "../../shared/components/SearchField.jsx";
 import Sheet from "../../shared/components/Sheet.jsx";
+import KeyRequiredNotice from "../../shared/components/KeyRequiredNotice.jsx";
+import { isKeyRequired } from "../../shared/searchErrors.js";
 import { foldText } from "../../shared/localMatch.js";
 import { plural } from "../../shared/format.js";
 import { RECORD_STATUS } from "../../vinyl/recordSchema.js";
@@ -23,7 +25,7 @@ export default function AddToPlanSheet({ kind, library, inPlan, online, onAdd, o
   const isWine = kind === "wine";
   const [source, setSource] = useState(isWine ? WINE_LIST.CELLAR : RECORD_STATUS.OWNED);
   const [term, setTerm] = useState("");
-  const [remote, setRemote] = useState({ hits: [], busy: false, error: "", asked: "" });
+  const [remote, setRemote] = useState({ hits: [], busy: false, error: "", refused: false, asked: "" });
 
   const rows = useMemo(() => {
     const q = term.trim();
@@ -48,7 +50,8 @@ export default function AddToPlanSheet({ kind, library, inPlan, online, onAdd, o
     try {
       const hits = await searchVinmonopolet(q);
       setRemote({ hits: hits.filter((h) => h.vinmonopoletId), busy: false, error: "", asked: q });
-    } catch {
+    } catch (err) {
+      if (isKeyRequired(err)) return setRemote({ hits: [], busy: false, error: "", refused: true, asked: q });
       setRemote({ hits: [], busy: false, error: "Fikk ikke søkt hos Vinmonopolet. Prøv igjen.", asked: q });
     }
   };
@@ -105,8 +108,9 @@ export default function AddToPlanSheet({ kind, library, inPlan, online, onAdd, o
               </div>
             )}
             {remote.busy && <p className="kv-note" role="status">Søker…</p>}
+            {remote.refused && <div className="pad pad-top"><KeyRequiredNotice /></div>}
             {remote.error && <p className="kv-note error-text" role="alert">{remote.error}</p>}
-            {!remote.busy && remote.asked && !remote.error && remote.hits.length === 0 && <p className="kv-note">Ingen treff på «{remote.asked}».</p>}
+            {!remote.busy && remote.asked && !remote.error && !remote.refused && remote.hits.length === 0 && <p className="kv-note">Ingen treff på «{remote.asked}».</p>}
             {remote.hits.map((h) => (
               <div key={h.vinmonopoletId} className="kv-hit">
                 <span className="thumb thumb-wine thumb-empty" style={{ width: 40, height: 52 }}><Icon name="bottle" /></span>

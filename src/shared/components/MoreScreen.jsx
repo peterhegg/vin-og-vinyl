@@ -2,12 +2,13 @@ import { useCallback } from "react";
 import ExportImport from "./ExportImport.jsx";
 import StorageStatus from "./StorageStatus.jsx";
 import FillTracks from "./FillTracks.jsx";
+import DeviceKeySettings from "./DeviceKeySettings.jsx";
 import DiscogsTokenSettings from "./DiscogsTokenSettings.jsx";
 import Icon from "./Icon.jsx";
 
 /**
  * "Mer": the way to the statistics, where the collection lives, the backup
- * file (one for both wines and records) and the Discogs token. The import writes straight to IndexedDB in
+ * file (one for both wines and records), the phone's connection and the Discogs token. The import writes straight to IndexedDB in
  * one transaction (ADR-6), so both hooks reload from the database afterwards
  * rather than patching state.
  */
@@ -41,6 +42,7 @@ export default function MoreScreen({ wineDB, recordDB, onStats }) {
         onImported={reload}
         status={<StorageStatus />}
       />
+      <DeviceKeySettings />
       <FillTracks recordDB={recordDB} />
       <DiscogsTokenSettings />
     </div>

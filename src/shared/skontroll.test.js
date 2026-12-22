@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import "./workerTestSetup.js";
 import worker from "../../cloudflare-worker.js";
 import { readTextLimited } from "./bodyLimit.js";
 import { cacheKeyUrl, canonicalQuery } from "./cacheKey.js";

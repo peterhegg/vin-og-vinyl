@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { useWineDB } from "./wine/useWineDB.js";
 import { requestPersistentStorage } from "./shared/backupStatus.js";
@@ -9,6 +9,8 @@ import Icon from "./shared/components/Icon.jsx";
 import MoreScreen from "./shared/components/MoreScreen.jsx";
 import EveningScreen from "./evening/EveningScreen.jsx";
 import { useEveningPhase } from "./evening/session.js";
+import PairingLinkSheet from "./shared/components/PairingLinkSheet.jsx";
+import { ConnectContext, wantConnection } from "./shared/connect.js";
 import { ADD_MODE } from "./shared/preferences.js";
 import StatsScreen from "./shared/components/StatsScreen.jsx";
 import UpdatePrompt from "./shared/components/UpdatePrompt.jsx";
@@ -106,6 +108,12 @@ export default function App() {
     else setTab(tab);
   };
 
+  // From "Telefonen er ikke koblet til", wherever it is shown.
+  const openConnection = useCallback(() => {
+    wantConnection();
+    setTab("more");
+  }, [setTab]);
+
   // Shown under the list's summary line, and only there: nothing unsaved can be
   // lost on a list (Q1-11).
   const notices = (
@@ -136,70 +144,73 @@ export default function App() {
   };
 
   return (
-    <div className="app" data-collection={inCollection || inStats ? nav.collection : "none"}>
-      {!online && (
-        <div className="banner" role="status">
-          <Icon name="offline" />
-          <span>Uten nett. Du kan bla og redigere, men ikke søke etter nye.</span>
-        </div>
-      )}
-
-      {/* Always mounted, so the update line is announced when it appears (Q2-10). */}
-      <p className="sr-only" role="status">
-        {needRefresh && !inSubview && nav.tab === "list" ? "Ny versjon av appen er klar." : ""}
-      </p>
-
-      <main className="app-main">
-        {inStats ? (
-          <StatsScreen
-            collection={nav.collection}
-            onCollection={switchStats}
-            onBack={back}
-            loading={statsDB.loading}
-            error={statsDB.error}
-            empty={statsItems.length === 0}
-            emptyText={
-              nav.collection === "vinyl"
-                ? "Ingen plater å telle ennå. Legg til en plate, så vises tallene her."
-                : "Ingen viner å telle ennå. Legg til en vin, så vises tallene her."
-            }
-          >
-            {nav.collection === "vinyl" ? (
-              <RecordStats records={recordDB.records} />
-            ) : (
-              <WineStats wines={wineDB.wines} onOpen={(wine) => openDetail(wine.id)} />
-            )}
-          </StatsScreen>
-        ) : !inCollection && nav.tab === "more" ? (
-          <MoreScreen wineDB={wineDB} recordDB={recordDB} onStats={openStats} />
-        ) : !inCollection ? (
-          <EveningScreen
-            wineDB={wineDB}
-            recordDB={recordDB}
-            online={online}
-            onOpenWine={(id) => openDetail(id, "wine")}
-            onOpenRecord={(id) => openDetail(id, "vinyl")}
-          />
-        ) : nav.collection === "vinyl" ? (
-          <VinylScreen
-            db={recordDB}
-            filters={recordFilters}
-            onFilters={setRecordFilters}
-            onOpenAdd={() => openAdd("vinyl")}
-            {...screenProps}
-          />
-        ) : (
-          <WineScreen
-            db={wineDB}
-            filters={wineFilters}
-            onFilters={setWineFilters}
-            onOpenAdd={() => openAdd("wine")}
-            {...screenProps}
-          />
+    <ConnectContext.Provider value={openConnection}>
+      <div className="app" data-collection={inCollection || inStats ? nav.collection : "none"}>
+        {!online && (
+          <div className="banner" role="status">
+            <Icon name="offline" />
+            <span>Uten nett. Du kan bla og redigere, men ikke søke etter nye.</span>
+          </div>
         )}
-      </main>
 
-      {!inSubview && <BottomNav nav={nav} onCollection={goCollection} onTab={goTab} onAdd={(c) => openAdd(c)} />}
-    </div>
+        {/* Always mounted, so the update line is announced when it appears (Q2-10). */}
+        <p className="sr-only" role="status">
+          {needRefresh && !inSubview && nav.tab === "list" ? "Ny versjon av appen er klar." : ""}
+        </p>
+
+        <main className="app-main">
+          {inStats ? (
+            <StatsScreen
+              collection={nav.collection}
+              onCollection={switchStats}
+              onBack={back}
+              loading={statsDB.loading}
+              error={statsDB.error}
+              empty={statsItems.length === 0}
+              emptyText={
+                nav.collection === "vinyl"
+                  ? "Ingen plater å telle ennå. Legg til en plate, så vises tallene her."
+                  : "Ingen viner å telle ennå. Legg til en vin, så vises tallene her."
+              }
+            >
+              {nav.collection === "vinyl" ? (
+                <RecordStats records={recordDB.records} />
+              ) : (
+                <WineStats wines={wineDB.wines} onOpen={(wine) => openDetail(wine.id)} />
+              )}
+            </StatsScreen>
+          ) : !inCollection && nav.tab === "more" ? (
+            <MoreScreen wineDB={wineDB} recordDB={recordDB} onStats={openStats} />
+          ) : !inCollection ? (
+            <EveningScreen
+              wineDB={wineDB}
+              recordDB={recordDB}
+              online={online}
+              onOpenWine={(id) => openDetail(id, "wine")}
+              onOpenRecord={(id) => openDetail(id, "vinyl")}
+            />
+          ) : nav.collection === "vinyl" ? (
+            <VinylScreen
+              db={recordDB}
+              filters={recordFilters}
+              onFilters={setRecordFilters}
+              onOpenAdd={() => openAdd("vinyl")}
+              {...screenProps}
+            />
+          ) : (
+            <WineScreen
+              db={wineDB}
+              filters={wineFilters}
+              onFilters={setWineFilters}
+              onOpenAdd={() => openAdd("wine")}
+              {...screenProps}
+            />
+          )}
+        </main>
+
+        {!inSubview && <BottomNav nav={nav} onCollection={goCollection} onTab={goTab} onAdd={(c) => openAdd(c)} />}
+        <PairingLinkSheet />
+      </div>
+    </ConnectContext.Provider>
   );
 }

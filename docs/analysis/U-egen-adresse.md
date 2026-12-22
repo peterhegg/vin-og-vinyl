@@ -94,6 +94,9 @@ på nytt fra ny adresse, og samlingen flyttes med sikkerhetskopi (eksport → im
    → **Slå sammen**.
 4. Sjekk at antall viner og plater stemmer med gammel app.
 5. Legg inn Discogs-tokenet på nytt: **Mer** → **Discogs-søk** → **Lagre token**.
+   Har du koblet til telefonen med en nøkkel, må den nye appen også kobles til: kjør
+   `npm run koble-telefon` på Macen og skann koden under **Mer** → **Tilkobling**. Nøkkelen følger
+   aldri med i sikkerhetskopien. Bruker du samme navn som før, slutter den gamle appen å søke.
 6. Har du flere enheter: gjør 1–5 på hver, eller flytt én og bruk **Del fila** → **Slå sammen**
    som før.
 
@@ -101,5 +104,5 @@ på nytt fra ny adresse, og samlingen flyttes med sikkerhetskopi (eksport → im
 
 1. Fjern gammel app fra hjemskjermen. **Ikke** slett nettstedsdata for `peterhegg.github.io`
    før du er helt sikker; den gamle kopien er en ekstra sikkerhetskopi.
-2. Be Claude om å rydde: ta `peterhegg.github.io` ut av `ALLOWED_ORIGINS`, og eventuelt slå av
+2. Be Claude om å rydde: sett `APP_URL` i `scripts/koble-telefon.mjs` til ny adresse, ta `peterhegg.github.io` ut av `ALLOWED_ORIGINS`, og eventuelt slå av
    GitHub Pages-jobben.

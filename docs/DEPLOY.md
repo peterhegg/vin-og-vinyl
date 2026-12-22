@@ -12,6 +12,7 @@
 | Vinsøk (Vinmonopolet) | ✅ virker live («barolo» → 25 treff) |
 | **Vinylsøk (Discogs)** | ⏳ **venter på ett steg: Discogs-token inn i appen** — se [8. Discogs-token i appen](#8-discogs-token-i-appen) |
 | Ratebegrensning i Workeren | ⏳ ligger i `wrangler.toml` (`[[ratelimits]]`), virker etter neste `wrangler deploy` — se [6](#6-rate-limiting) |
+| Personlig nøkkel per telefon | ⏳ Worker og app er klare. Du kobler til telefonen når du vil — se [10](#10-koble-til-telefonen) |
 
 Steg 1–5 og 7 under er gjort. Det som gjenstår er **steg 6** (én `wrangler deploy`) og
 **steg 8**, som gjøres på telefonen, ikke i terminalen. Etter steg 8: ta Discogs-tokenet ut
@@ -128,14 +129,14 @@ Noter URL-en `wrangler` skriver ut — den trengs i neste steg.
 har bekreftet at den nye virker, kan du slette den for å slippe å ha to sett hemmeligheter
 i live: `wrangler delete --name vinkjeller-proxy`.
 
-Rask røyktest — skal svare `401 unauthorized` (det betyr at Workeren lever og at
+Rask røyktest — skal svare `401 device_key_required` (det betyr at Workeren lever og at
 token-porten virker):
 
 ```bash
 curl -i https://vin-og-vinyl-proxy.<ditt-subdomene>.workers.dev/discogs/search?q=test
 ```
 
-Og med token — skal gi JSON med `results`:
+Og med token (bare så lenge ingen `DEVICE_KEY_*` finnes) — skal gi JSON med `results`:
 
 ```bash
 curl -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
@@ -262,13 +263,54 @@ wrangler secret put ANTHROPIC_API_KEY
 **Kostnad (anslag):** 15–20 øre per bilde med `claude-opus-5-6` (samme pris som 5.5), under 1 øre med
 `claude-haiku-5-5` (bytt `VISION_MODEL` i `wrangler.toml`).
 
-**Tak:** app-nøkkelen ligger åpent i bundelen, så andre kan i prinsippet kalle ruten. Derfor
+**Tak:** til telefonen er koblet til (steg 10), kan andre i prinsippet kalle ruten med tokenet i bundelen. Derfor
 teller Workeren oppslagene og stopper på `VISION_DAILY_LIMIT` (20 i døgnet) og
 `VISION_MONTHLY_LIMIT` (150 i måneden), med UTC-dato. Verste tilfelle er altså 150 oppslag
 i måneden.
 
 **Slå av:** `wrangler secret delete ANTHROPIC_API_KEY`, eller sett `VISION_LOOKUP = "off"` i
 `wrangler.toml` og kjør `wrangler deploy`.
+
+## 10. Koble til telefonen
+
+Hver telefon får sin egen nøkkel til Workeren. Til den første nøkkelen er laget, virker alt som før.
+**Fra da av virker søk og AI bare på telefoner som er koblet til.** Samlingen virker uansett.
+
+1. **På telefonen:** Åpne appen. Trykk **Oppdater** hvis den spør. Gå til **Mer**. Se at
+   «Tilkobling» er der.
+2. **På Macen:** Åpne **Terminal**-appen (ikke terminalen i Claude). Gå til prosjektmappa og kjør:
+
+```bash
+npm run koble-telefon
+```
+
+3. Svar **j** når den spør. En kode vises på skjermen.
+4. **På telefonen:** Trykk **Skann koblingskode** og hold telefonen mot koden.
+5. Telefonen sier «Koblet til». Trykk **Enter** på Macen, så er koden borte.
+
+**Flere enheter:** gi hver sitt navn, og gjør steg 1–5 på hver:
+
+```bash
+npm run koble-telefon -- nettbrett
+```
+
+**Mistet en telefon?** Lag en ny nøkkel med samme navn, så slutter den gamle å virke. Eller slett den
+(bytt ut `TELEFON` med navnet):
+
+```bash
+npx wrangler@4.176.1 secret delete DEVICE_KEY_TELEFON --name vin-og-vinyl-proxy
+```
+
+Sletter du den **siste** nøkkelen, godtar Workeren det gamle, offentlige tokenet igjen.
+
+**Sier den at du ikke er logget inn?** Kjør dette, logg inn i nettleseren, og prøv på nytt:
+
+```bash
+npx wrangler@4.176.1 login
+```
+
+Nøkkelen vises aldri som tekst, og er aldri med i sikkerhetskopien. Bytter appen adresse, eller sletter
+du nettstedsdata, må telefonen kobles til på nytt.
 
 ---
 
@@ -302,7 +344,7 @@ i måneden.
 | «Discogs avviste søket» med token lagt inn | Tokenet er trolig ugyldig, eller du har søkt over 60 ganger på ett minutt. Vent et minutt; hjelper ikke det, nytt token |
 | «Vinmonopolet-søk er ikke satt opp ennå» | `VINMONOPOLET_KEY` mangler på Workeren (steg 3) |
 | «Vinmonopolet godtar ikke nøkkelen …» | Nøkkelen er feil eller abonnementet er ikke aktivt. Hent *Primary key* på nytt (steg 3) |
-| «Appen er ikke riktig koblet til søketjenesten (app-nøkkelen stemmer ikke)» | `VITE_APP_TOKEN` ≠ `CLIENT_TOKEN` (steg 3 og 5) |
+| «Telefonen er ikke koblet til» | Telefonen har ingen nøkkel, eller nøkkelen er byttet ut. Gjør steg 10. Er det ikke laget noen nøkler ennå: `VITE_APP_TOKEN` ≠ `CLIENT_TOKEN` (steg 3 og 5) |
 | «… tar ikke imot flere søk akkurat nå» etter mange raske søk | Workerens egen grense (30 i minuttet per IP, steg 6). Vent et minutt |
 | Søk fra `npm run dev` blokkeres av CORS | Produksjonsworkeren slipper ikke inn `localhost`. Bruk `wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173` (steg 6) |
 

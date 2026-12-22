@@ -48,7 +48,7 @@ wrangler secret put CLIENT_TOKEN       # samme verdi som VITE_APP_TOKEN under
 wrangler deploy
 ```
 
-Workeren videresender til `https://apis.vinmonopolet.no/products/v0/details-normal` og krever at klienten sender riktig `CLIENT_TOKEN`.
+Workeren videresender til `https://apis.vinmonopolet.no/products/v0/details-normal`. Den slipper bare inn telefoner med egen nøkkel (`npm run koble-telefon`, se [`docs/DEPLOY.md`](docs/DEPLOY.md) §10). Til den første nøkkelen er laget, godtar den `CLIENT_TOKEN` (`LEGACY_TOKEN`, skal fjernes).
 
 ### 3. Klient-miljø
 
@@ -103,6 +103,7 @@ mellomlagres 24 t, bom 1 t. Ved sperre (403/429/botsjekk) svarer Workeren
 | `GET /discogs/barcode?ean=` | samme form, oppslag på strekkode |
 | `GET /discogs/release/<id>` | én utgivelse, trimmet til faste felt |
 | `GET /discogs/cover/<id>` | coverbildet som bytes |
+| `GET /device-key` | `{ deviceKeys: true, valid }` — om nøkkelen som sendes er gyldig (401 når den ikke er det) |
 | `GET /features` | `{ vision }` — om bildeoppslag er slått på |
 | `POST /vision/record` | `{ images: [base64 JPEG] }` (1–3) → `{ record }`: artist, tittel, katalognummer, strekkode m.m. lest av Claude. Krever `ANTHROPIC_API_KEY`, koster penger, har tak per døgn og måned ([`docs/DEPLOY.md`](docs/DEPLOY.md) §9) |
 
@@ -120,8 +121,9 @@ mellomlagres 24 t, bom 1 t. Ved sperre (403/429/botsjekk) svarer Workeren
 - **Caching i Workeren** (søk 1 t, release 1 døgn, cover 30 dager) holder oss innenfor
   Discogs' grense på 60 kall i minuttet.
 
-`CLIENT_TOKEN` kan hentes ut av klient-bundelen. Den er en kvotesperre mot direkte kall,
-ikke ekte autentisering — derfor rate-limit i tillegg.
+Hver telefon har sin egen nøkkel, en secret `DEVICE_KEY_<NAVN>` i Workeren. Det gamle `CLIENT_TOKEN`
+kan hentes ut av klient-bundelen, og godtas bare så lenge ingen slik nøkkel finnes. Se ADR-11 i
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Datamodell
 

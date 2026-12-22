@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import "../shared/workerTestSetup.js";
 import worker, { VisionBudget } from "../../cloudflare-worker.js";
 import { photosFrom } from "./visionWorker.js";
 
